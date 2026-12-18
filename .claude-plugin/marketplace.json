@@ -32,6 +32,11 @@
       "name": "big-brain",
       "source": "./plugins/big-brain",
       "description": "Stress-test an idea, plan, or decision across five dimensions: feasibility, risk, alternatives, second-order effects, and what's missing. Each gets a verdict, then one overall call."
+    },
+    {
+      "name": "debate",
+      "source": "./plugins/debate",
+      "description": "Have persona subagents argue a topic over several rounds on a shared scratchpad. Ends with a map of the disagreement, not a verdict."
     }
   ]
 }

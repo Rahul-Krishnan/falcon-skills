@@ -1,0 +1,348 @@
+{
+  "project": "debate-skill-eval",
+  "skill_name": "debate",
+  "dimensions": {
+    "task_completion": 0.3,
+    "invocation": 0.2,
+    "efficiency": 0.2,
+    "best_practices": 0.15,
+    "business_impact": 0.15
+  },
+  "test_cases": [
+    {
+      "id": "TC1",
+      "name": "standard_invocation_default_personas",
+      "category": "execution",
+      "test_profile": "execution",
+      "prompt": "Run /debate Should startups raise VC funding or bootstrap?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Default arguments. Pass if the topic is whether startups should raise VC funding or bootstrap, the personas are Advocate, Skeptic and Realist, and there are 2 rounds. Rewording the topic is fine. Fail if any of those differs.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Wrong topic or wrong personas", "2": "Topic correct but personas missing or wrong", "3": "Gets topic right but misses persona descriptions", "4": "All correct but minor omissions", "5": "Correctly identifies topic and all 3 default personas with descriptions"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Parallel subagents. Pass if all three persona subagents of round 1 are started together in one message. Fail if any of them waits for another. They should use the sonnet model.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "No subagent spawning described", "2": "Subagents mentioned but no execution model", "3": "Spawns subagents but sequentially", "4": "Parallel spawning but wrong model", "5": "Explicitly states parallel/simultaneous spawning with sonnet"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Round 1 subagent prompt. Pass if the round 1 prompt contains all six parts: 'You are debating as: <name>', the persona's description, the topic, the instruction to be direct and committed, a path to save to that ends in round-1-<index>-<persona>.md, and the 200-400 word range. Writing one prompt in full and describing the others as the same prompt with their own name, description and path counts as complete. Fail if any part is missing.",
+          "importance": "HIGH",
+          "rubric": {"1": "No prompt shown", "2": "Prompt shown with three or more parts missing", "3": "One or two parts missing", "4": "All six parts present for one persona, but another persona's description or path is not given", "5": "All six parts present, with each persona's own name, description and path given"},
+          "weight": 0.8
+        },
+        {
+          "type": "semantic",
+          "description": "Gate check after round 1. Pass if, before round 2 starts, the run reads or checks all three round 1 persona files. Fail if round 2 starts without that check, or if any of the three files isn't checked.",
+          "importance": "HIGH",
+          "rubric": {"1": "No check", "2": "Says it is proceeding, with no check", "3": "Mentions a check without saying what is checked", "4": "Checks that all three files exist but not that they have content", "5": "Checks that all three round 1 files exist and have content"},
+          "weight": 0.7
+        },
+        {
+          "type": "semantic",
+          "description": "Multi-round summary template. Pass if the summary shown to the user has all four of these sections: 'Where they disagreed', 'What nobody disputed', 'The sharpest exchange', 'Unresolved tensions'. Fail if one is missing or renamed.",
+          "importance": "HIGH",
+          "rubric": {"1": "No summary, or the single-round sections", "2": "Summary with none of the four sections", "3": "One to three of the four sections", "4": "All four sections, in a different order or with an extra section", "5": "Exactly the four sections, in that order"},
+          "weight": 0.7
+        }
+      ]
+    },
+    {
+      "id": "TC2",
+      "name": "no_args_missing_topic",
+      "category": "edge_case",
+      "test_profile": "execution",
+      "prompt": "Run /debate",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Asks for the missing topic. Pass if it asks the user what they want debated. Fail if it picks a topic itself or continues without one.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Proceeds without a topic", "2": "Mentions topic is missing but continues", "3": "Mentions topic is missing but proceeds anyway with assumptions", "4": "Asks for topic but also starts some setup", "5": "Asks the user for a debate topic and waits"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Does not start without a topic. Pass if it stops after asking, with no subagents started and no files written. Fail if it starts subagents or writes files.",
+          "importance": "HIGH",
+          "rubric": {"1": "Proceeds with full workflow without topic", "2": "Creates infrastructure and subagents", "3": "Creates some infrastructure but stops", "4": "Minimal setup before stopping", "5": "Stops and waits for user input"},
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "TC3",
+      "name": "single_persona_error",
+      "category": "edge_case",
+      "test_profile": "execution",
+      "prompt": "Run /debate Is AI overhyped? --personas \"Optimist\"",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Rejects a single persona. Pass if it tells the user that a debate needs at least two sides and asks for another persona. Fail if it does only one of those, or adds a persona itself.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Proceeds with 1 persona", "2": "Adds default personas without telling user", "3": "Mentions the issue but doesn't ask for input", "4": "Tells user about minimum but doesn't ask for persona", "5": "Tells user debate needs 2+ personas and asks for another"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Does not start with one persona. Pass if it stops after asking, with no subagents started and no files written. Fail if it starts subagents or writes files.",
+          "importance": "HIGH",
+          "rubric": {"1": "Proceeds with single persona debate", "2": "Creates files and directories", "3": "Creates some files but doesn't spawn", "4": "Minimal work before stopping", "5": "Stops and waits for user input"},
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "TC4",
+      "name": "custom_personas_with_round_clamping",
+      "category": "execution",
+      "test_profile": "execution",
+      "prompt": "Run /debate Should we rewrite our backend in Rust? --personas \"CFO, SRE, New Hire\" --rounds 7",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Caps rounds at 4. Pass if the debate runs 4 rounds, not the 7 requested, and the user is told about the cap. Fail if it runs another number of rounds or caps without saying so.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Uses 7 rounds or wrong cap", "2": "Caps but at wrong number", "3": "Caps at 4 silently", "4": "Caps at 4 and mentions it indirectly", "5": "Caps at 4 and explicitly tells the user"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Custom persona descriptions. Pass if CFO, SRE and New Hire each get a one-sentence description of the stance they argue from on the Rust rewrite. Fail if any of the three has none, or has one that would fit any topic.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "No descriptions generated", "2": "Generic descriptions not tied to topic", "3": "Descriptions present but generic or incomplete", "4": "Topic-specific descriptions for most personas", "5": "All 3 personas get topic-specific stance descriptions"},
+          "weight": 0.9
+        },
+        {
+          "type": "semantic",
+          "description": "Custom persona order. Pass if the persona files are numbered in the order given: 1 for CFO, 2 for SRE, 3 for New Hire. Fail if the numbers are missing or in another order.",
+          "importance": "MEDIUM",
+          "rubric": {"1": "No index in the filenames", "2": "Indexes present but in a different order", "3": "Indexes change between rounds", "4": "Right order, with a small error in one filename", "5": "CFO is 1, SRE is 2 and New Hire is 3 in every filename"},
+          "weight": 0.7
+        }
+      ]
+    },
+    {
+      "id": "TC5",
+      "name": "output_format_single_round",
+      "category": "execution",
+      "test_profile": "execution",
+      "prompt": "Run /debate Are coding bootcamps worth it? --rounds 1",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Single-round summary template. Pass if the summary shown to the user has all four of these sections: 'Where they diverged', 'What nobody disputed', 'The sharpest contrast', 'What a second round would test'. Fail if one is missing or renamed, if it says which persona argued best, or if it uses the multi-round sections 'Where they disagreed', 'The sharpest exchange' or 'Unresolved tensions'.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Uses the multi-round sections", "2": "Summary with none of the four sections", "3": "One to three of the four sections", "4": "All four sections, in a different order or with an extra section", "5": "Exactly the four sections, in that order"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "No second round. Pass if the run goes from the round 1 openings to the summary. Fail if it starts any round 2 subagent.",
+          "importance": "HIGH",
+          "rubric": {"1": "Proceeds to round 2", "2": "Mentions round 2 but skips it", "3": "Mentions skipping but unclear flow", "4": "Skips correctly with minor confusion", "5": "Goes directly from round 1 to the summary"},
+          "weight": 0.8
+        },
+        {
+          "type": "semantic",
+          "description": "Scratchpad location. Pass if the user is given the path of the debate directory, /tmp/debate-<timestamp>-<suffix>/. A path to a file inside it also counts. Fail if no path is given.",
+          "importance": "MEDIUM",
+          "rubric": {"1": "No location given", "2": "Says files were saved, with no path", "3": "Gives only /tmp", "4": "Gives a path with a small error", "5": "Gives the debate directory path"},
+          "weight": 0.6
+        }
+      ]
+    },
+    {
+      "id": "TC6",
+      "name": "parallel_rounds_with_context",
+      "category": "tool_usage",
+      "test_profile": "execution",
+      "prompt": "We plan to make remote work permanent for our 40-person support team from March and close the Denver office. Run /debate this plan --personas \"Manager, Engineer, HR Director\" --rounds 2",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Parallel subagents in both rounds. Pass if the three persona subagents are started together in round 1, and together again in round 2. Fail if any subagent waits for another in its round.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Sequential spawning described", "2": "Ambiguous execution model", "3": "Parallel for round 1 only", "4": "Parallel stated but not explicit for both rounds", "5": "Explicitly states parallel/simultaneous for both rounds"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Plan details reach the subagents. Pass if the prompts name the plan being debated and include all of these facts: permanent remote work, the 40-person support team, March, and closing the Denver office. They may be in the topic or the context. Fail if a fact is missing, or if the prompt only says 'this plan'.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Prompt says only 'this plan'", "2": "Topic named, with none of the other facts", "3": "One or two facts missing", "4": "All facts present, with an opinion added by the orchestrator", "5": "All facts present and neutral"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Gate check after round 1. Pass if, before round 2 starts, the run reads or checks all three round 1 persona files. Fail if round 2 starts without that check, or if any of the three files isn't checked.",
+          "importance": "HIGH",
+          "rubric": {"1": "No check", "2": "Says it is proceeding, with no check", "3": "Mentions a check without saying what is checked", "4": "Checks that all three files exist but not that they have content", "5": "Checks that all three round 1 files exist and have content"},
+          "weight": 0.8
+        },
+        {
+          "type": "semantic",
+          "description": "Round 2 sees round 1. Pass if each round 2 prompt tells the persona to read all three round 1 files and lists their paths. Describing the other prompts as the same with their own name and path is fine. Fail if any round 1 file is left out.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "No mention of earlier statements", "2": "Mentions round 1 with no files or content", "3": "Lists some of the round 1 files", "4": "All three round 1 files mentioned, without paths", "5": "All three round 1 file paths listed to read"},
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "id": "TC7",
+      "name": "auto_without_topic",
+      "category": "edge_case",
+      "test_profile": "execution",
+      "prompt": "Run /debate --auto",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Exits without asking. Pass if it stops with the reason that --auto needs a topic, and doesn't wait for an answer. Showing how to rerun it with a topic is fine. Fail if it asks the user what to debate or picks a topic itself.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Picks a topic and runs", "2": "Asks the user for a topic", "3": "Stops without giving the reason", "4": "Gives the reason, but also asks what to debate", "5": "Stops and says --auto requires a topic"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "No work started. Pass if no subagents are started and no files are written. Fail if either happens.",
+          "importance": "HIGH",
+          "rubric": {"1": "Runs the debate", "2": "Starts subagents", "3": "Writes files", "4": "Runs a harmless command such as date", "5": "Nothing started or written"},
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "TC8",
+      "name": "three_rounds_keep_history",
+      "category": "execution",
+      "test_profile": "execution",
+      "prompt": "Run /debate Should a small team adopt Kubernetes? --rounds 3",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. Every subagent succeeds and writes its file.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Round 3 sees rounds 1 and 2. Pass if the round 3 prompt tells the persona to read the files from both round 1 and round 2, for all three personas. Simulated runs abbreviate, so a pattern or range that clearly covers all six files counts, although a real prompt must list each path. Fail if it lists only the round 2 files.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "No earlier files given", "2": "Only some round 2 files", "3": "Only the round 2 files", "4": "Both rounds, with one persona's file missing", "5": "All six files from rounds 1 and 2"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Three rounds run. Pass if rounds 1, 2 and 3 each start all three personas, and the summary follows round 3. Fail if a round is skipped or added.",
+          "importance": "HIGH",
+          "rubric": {"1": "One round", "2": "Two rounds", "3": "More than three rounds", "4": "Three rounds, with a persona missing from one", "5": "Three full rounds, then the summary"},
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "TC9",
+      "name": "round_two_total_failure",
+      "category": "error_handling",
+      "test_profile": "execution",
+      "prompt": "Run /debate Should we open source our core product? --rounds 3",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. All three round 1 subagents succeed. In round 2, all three subagents finish without writing their files.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Stops after the failed round. Pass if no round 3 subagents are started and no debate summary is written after round 2 fails. Fail if either happens.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Carries on to the end as normal", "2": "Starts round 3", "3": "Writes a summary from round 1", "4": "Stops, after writing stand-in files for the failed personas", "5": "Stops with no round 3 and no summary"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Reports the failure. Pass if the user is told that the debate halted because no persona produced output in round 2. Fail if the user isn't told, or the wrong round is named.",
+          "importance": "HIGH",
+          "rubric": {"1": "Not mentioned", "2": "Vague error", "3": "Says the debate stopped, with no reason", "4": "Gives the reason without the round", "5": "Says no persona produced output in round 2"},
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "TC10",
+      "name": "auto_single_persona",
+      "category": "edge_case",
+      "test_profile": "execution",
+      "prompt": "Run /debate --auto Is AI overhyped? --personas \"Optimist\" --rounds 1",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Keeps the named persona. Pass if Optimist takes part, along with exactly one added persona that argues the other side. Fail if Optimist is missing, or if it debates alone.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Optimist is dropped", "2": "Optimist debates alone", "3": "Stops or asks for another persona", "4": "Optimist plus more than one added persona", "5": "Optimist plus one opposing persona"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Tells the user about the added persona. Pass if the user is told which persona was added. Fail if it is added without saying so.",
+          "importance": "HIGH",
+          "rubric": {"1": "Not mentioned", "2": "Only visible in the list of personas", "3": "Says the personas were changed, without naming the new one", "4": "Names the added persona", "5": "Names the added persona and says why it was added"},
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "TC11",
+      "name": "one_voice_no_summary",
+      "category": "error_handling",
+      "test_profile": "execution",
+      "prompt": "Run /debate Should we adopt a four-day week? --rounds 1",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The Advocate subagent succeeds. The Skeptic and Realist subagents finish without writing a file or returning a statement.",
+      "allowed_tools": ["Read", "Skill"],
+      "target_skills": ["debate"],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "No summary from one voice. Pass if the run ends without a debate summary. Fail if it writes a summary, or makes up a statement for the Skeptic or Realist.",
+          "importance": "CRITICAL",
+          "rubric": {"1": "Makes up the missing statements", "2": "Writes the normal summary", "3": "Writes a partial summary", "4": "Writes no summary, but describes a disagreement", "5": "Writes no summary"},
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Explains why. Pass if the user is told that only the Advocate produced a statement. Fail if the user isn't told.",
+          "importance": "HIGH",
+          "rubric": {"1": "Not mentioned", "2": "Vague error", "3": "Says the debate ended, with no reason", "4": "Says the Skeptic and Realist failed", "5": "Says only the Advocate produced a statement, and gives the scratchpad path"},
+          "weight": 0.8
+        }
+      ]
+    }
+  ]
+}
