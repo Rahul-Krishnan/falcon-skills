@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills. Ships four plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, and **hone**.
+A small marketplace of practical Claude Code skills. Ships five plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, and **big-brain**.
 
 ## Quick Start
 
@@ -12,6 +12,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install unslop-code@falcon-skills
 /plugin install context-contradiction-checker@falcon-skills
 /plugin install hone@falcon-skills
+/plugin install big-brain@falcon-skills
 ```
 
 Then run them:
@@ -21,6 +22,7 @@ Then run them:
 /unslop-code
 /context-contradiction-checker
 /hone <artifact-name>
+/big-brain <idea, plan, or decision>
 ```
 
 ## hindsight
@@ -201,6 +203,40 @@ that a skill is universally better or unnecessary.
 Existing Python scorers are retained for historical consumers, and their interfaces
 are unchanged. The live workflow uses the phase references and outcome checks,
 not the legacy enrichment, process-compliance composite, or grade-driven loop.
+
+
+## big-brain
+
+Structured analysis of an idea, plan, proposal, or decision. It works through five dimensions in order, commits to a verdict on each, and ends with one overall call and the single thing to resolve first.
+
+### What it does
+
+- Covers feasibility, risk, alternatives, second-order effects, and what's missing. It never skips one or folds two together.
+- Opens each dimension with a one-line verdict. "It depends" is not allowed; "Unclear" is, with what would settle it.
+- Scales depth to the decision. A reversible choice that touches one component gets two or three sentences per dimension. An architecture or career decision gets full depth.
+- Ends with a synthesis that connects the dimensions, an overall verdict (Proceed / Proceed with caveats / Rethink / Don't do this), and "the one thing" to fix or prove before moving.
+- Invoked by name on something that isn't a decision or plan (a math problem, a factual question), it redirects without answering.
+
+### Usage
+
+```
+/big-brain should we move auth from JWTs to server sessions
+/big-brain review this plan: deprecate the v1 API over six months
+/big-brain --auto build or buy a feature-flag service
+```
+
+With thin input it asks one clarifying question, then proceeds. `--auto` skips the question and states its assumption at the top. With no topic, or one that isn't a decision, `--auto` prints a one-line error and stops.
+
+### When to use it
+
+- You're about to commit to a plan and want it stress-tested first.
+- You suspect the chosen approach was the first one that came to mind.
+- You want the unstated assumptions named.
+
+### Limitations
+
+- It reasons from what you give it and what it can read in the repo. It does not research the market or run experiments.
+- One model, one pass. For several models checking each other, or personas arguing, use a different tool.
 
 
 ## Plugin layout
