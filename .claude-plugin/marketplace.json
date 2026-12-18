@@ -37,6 +37,11 @@
       "name": "debate",
       "source": "./plugins/debate",
       "description": "Have persona subagents argue a topic over several rounds on a shared scratchpad. Ends with a map of the disagreement, not a verdict."
+    },
+    {
+      "name": "crucible",
+      "source": "./plugins/crucible",
+      "description": "Put one question to Claude, Codex, and Gemini, score whether they converge, and follow up on the disagreements. Reports a split instead of forcing a winner."
     }
   ]
 }

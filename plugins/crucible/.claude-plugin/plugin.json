@@ -1,0 +1,15 @@
+{
+  "name": "crucible",
+  "description": "Cross-model consultation: Claude, Codex CLI, and Gemini (via the agy CLI) answer the same enriched question, with convergence scoring, targeted follow-up rounds, and a per-model attributed synthesis.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "multi-model",
+    "consensus",
+    "codex",
+    "gemini",
+    "architecture"
+  ]
+}

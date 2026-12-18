@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills. Ships six plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, and **debate**.
+A small marketplace of practical Claude Code skills. Ships seven plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, and **crucible**.
 
 ## Quick Start
 
@@ -14,6 +14,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install hone@falcon-skills
 /plugin install big-brain@falcon-skills
 /plugin install debate@falcon-skills
+/plugin install crucible@falcon-skills
 ```
 
 Then run them:
@@ -25,6 +26,7 @@ Then run them:
 /hone <artifact-name>
 /big-brain <idea, plan, or decision>
 /debate <topic>
+/crucible <question>
 ```
 
 ## hindsight
@@ -279,6 +281,47 @@ If a persona fails, the debate goes on without it for that round. If every perso
 - Cost grows with personas times rounds. Three personas over two rounds is six subagent runs.
 - It maps a disagreement. It does not settle one.
 - The files under `/tmp` can be read by other accounts on the same machine, and they can include details from your conversation. Delete the directory when you're done, or don't use this on a shared machine for anything private.
+
+
+## crucible
+
+Asks three different models the same question (Claude, Codex, and Gemini), checks whether they agree, and goes back to them on the points where they don't. The differing views come from different models, not from one model playing roles.
+
+### What it does
+
+- Searches the repo first and writes a self-contained question with file paths, patterns, and constraints. It leaves out secrets and personal details. Codex and Gemini get that question, not your conversation.
+- Launches all three in parallel: a Claude subagent, `codex exec`, and `agy -p` for Gemini. Both CLIs run with file changes turned off, and Codex runs without your Codex rules, MCP servers, config, or the apps connected to your ChatGPT account.
+- Scores each round as CONVERGED, PARTIAL, or DIVERGENT. PARTIAL triggers a follow-up aimed at the disagreement, up to three rounds. If it's still 2-1 after that, you get the majority's recommendation with the dissent spelled out.
+- With no majority, it reports every position with vote counts and stops. It does not pick a winner.
+- Writes a synthesis that attributes each point to the model that made it.
+- Saves the question and every answer in a directory under `/tmp`, so a finished answer isn't requested twice and you can read the originals.
+
+### Usage
+
+```
+/crucible should this entity live in Postgres or DynamoDB
+/crucible --auto is the retry logic in the sync worker safe under partial failure
+```
+
+### Requirements and consent
+
+- The `codex` CLI and the `agy` (Antigravity) CLI, both signed in. If one is missing, crucible carries on with two models. If both are, it falls back to three Claude subagents with different roles and says so.
+- Crucible sends code context from your repo to OpenAI and Google through those CLIs. The first run in a repo asks whether to allow that and records the answer in `~/.config/falcon-skills/crucible-consent.json`, outside the repo, so a repo you clone can't answer for you. A repo can opt out for everyone by committing `.claude/crucible.json` containing `{"external_models": false}`. Unattended runs never ask: with no recorded consent they run Claude-only.
+- **Both CLIs can open files themselves**, anywhere your account can read, inside or outside the repo. What they read goes to OpenAI or Google. Choose Claude-only if that isn't acceptable.
+- Codex runs its built-in default model, since it ignores `~/.codex/config.toml`. To pin one, add `-m <model>` to the `codex` command in the skill.
+- Gemini runs on your `agy` default model. To pin one, add `--model` to the `agy` command in the skill, using a name from `agy models`.
+
+### When to use it
+
+- A design or architecture question where a wrong answer is expensive.
+- You want disagreement surfaced before you commit, not after.
+
+### Limitations
+
+- Slow, and it spends tokens on three providers. Don't use it for quick factual lookups.
+- Agreement between models is evidence, not proof. They can share a blind spot.
+- The files under `/tmp` can be read by other accounts on the same machine.
+- The Claude-only fallback is weaker than real model diversity.
 
 
 ## Plugin layout
