@@ -1,0 +1,15 @@
+{
+  "name": "unslop-talk",
+  "description": "Stop hook that matches each reply against a list of AI writing patterns, plus a UserPromptSubmit hook that feeds the result back",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "hooks",
+    "writing",
+    "ai-slop",
+    "style",
+    "feedback"
+  ]
+}
