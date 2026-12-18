@@ -1,0 +1,14 @@
+{
+  "name": "time-tick",
+  "description": "Inject the current time into context on each prompt and periodically during long turns",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "hooks",
+    "time",
+    "context",
+    "clock"
+  ]
+}
