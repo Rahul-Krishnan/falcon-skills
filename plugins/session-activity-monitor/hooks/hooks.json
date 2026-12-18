@@ -1,0 +1,16 @@
+{
+  "description": "Nudge Claude when a session starts thrashing: repeated writes to one file, search cascades, subagent sprawl, an oversized transcript",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/activity_monitor.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

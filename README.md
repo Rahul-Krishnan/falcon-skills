@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships ten plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, and **wrap-up-nudge**.
+A small marketplace of practical Claude Code skills and hooks. Ships eleven plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, **wrap-up-nudge**, and **session-activity-monitor**.
 
 ## Quick Start
 
@@ -18,6 +18,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install enforce-trash@falcon-skills
 /plugin install time-tick@falcon-skills
 /plugin install wrap-up-nudge@falcon-skills
+/plugin install session-activity-monitor@falcon-skills
 ```
 
 Then run them:
@@ -409,6 +410,39 @@ Nothing to run. To move the window, set `WRAP_UP_START` and `WRAP_UP_END` to hou
 - It only adds context. Whether and how Claude brings it up depends on Claude and on your other instructions.
 - It knows the clock, not how long you have been working. A session that starts at 23:00 gets nudged on its first prompt.
 - It also fires on prompts you didn't type, such as loop iterations, scheduled tasks and background agents reporting back. An overnight run can be told you're working late while you're asleep, and that uses up the hour, so your next prompt may get no nudge.
+
+
+## session-activity-monitor
+
+Counts what Claude does in a session and nudges it when the counts say it is going in circles. The checks are code, because "don't thrash" written as a prompt rule is the kind of rule a model stops following deep into a long session.
+
+### What it does
+
+- **Write thrash**: the same file written 6 times, then 12. Claude is told the count, and that one consolidated edit often replaces several small ones.
+- **Search cascade**: 20 searches, then 40. A search is a Glob or Grep call, or a Bash command that runs `grep`, `rg`, `find` or similar as its own step, since most installs have no Glob or Grep tool. Claude is told that broad patterns beat narrow ones, then that a subagent can take over. A subagent is told it may have enough to report back.
+- **Subagent sprawl**: 10 subagents spawned. Claude is told that fewer, broader ones need less coordination.
+- **Large session**: the transcript passes 6 MB. Claude is told that notes saved to a file survive compaction.
+- The main conversation and each subagent have their own write and search counts, so the nudge reaches whoever earned it. Subagents spawned are counted for the whole session, and the transcript nudge goes only to the main conversation.
+- Each nudge fires once per threshold, as context after the tool call. Nothing is blocked.
+
+### Usage
+
+Nothing to run. Thresholds are environment variables: `ACTIVITY_WRITES_WARN` (6), `ACTIVITY_WRITES_STOP` (12), `ACTIVITY_SEARCH_WARN` (20), `ACTIVITY_SEARCH_STOP` (40), `ACTIVITY_SUBAGENTS_WARN` (10), and `ACTIVITY_TRANSCRIPT_MB` (6). 0 turns a nudge off, and a value that isn't a number falls back to the default. Keep each `WARN` below its `STOP`: if they are equal, only the first message is sent.
+
+### When to use it
+
+- You run long or unattended sessions and find them stuck rewriting one file or searching for something they already found.
+
+### Limitations
+
+- It counts calls, it does not judge them. Twelve edits to one file can be legitimate, so the nudge is advice, not a stop.
+- Counts last the whole session. Edits to one file spread over a day of separate tasks add up.
+- The size of the transcript does not show how full the context is, because the file keeps growing after a compaction.
+- A Bash command counts as one search however many it runs, and a search after a pipe, such as `ls | grep foo`, is not counted.
+- On Windows, calls that run in parallel can be missed.
+- Only tool calls that succeed are counted. A failed edit changed nothing, but repeated failing searches go unnoticed.
+- Counts are kept in the temp directory and do not carry across sessions. If they can't be saved, there are no nudges.
+- Needs `python3` on the PATH.
 
 
 ## Plugin layout
