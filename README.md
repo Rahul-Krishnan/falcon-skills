@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships eight plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, and **enforce-trash**.
+A small marketplace of practical Claude Code skills and hooks. Ships nine plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, and **attribution-guard**.
 
 ## Quick Start
 
@@ -16,6 +16,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install debate@falcon-skills
 /plugin install crucible@falcon-skills
 /plugin install enforce-trash@falcon-skills
+/plugin install attribution-guard@falcon-skills
 ```
 
 Then run them:
@@ -356,6 +357,31 @@ For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bi
 - Deletes that don't use `rm` get through, such as `find -delete`, `git clean`, `rsync --delete`, `unlink`, and `python -c "os.remove(...)"`.
 - It covers the Bash and Monitor tools only.
 - It is a function-hook plugin (`hooks/register.ts`), so it needs a Claude Code build that loads hook modules. It was tested on Claude Code 2.1.356. Its tests run with `claude plugin test plugins/enforce-trash`. The detector's cases also run without Claude Code, on Node 24: `node --test plugins/enforce-trash/hooks/test_detect.mjs`.
+
+
+## attribution-guard
+
+Keeps the "🤖 Generated with Claude Code" line out of commits, pull requests, and issue comments. The `Co-Authored-By` and `Claude-Session` trailers stay.
+
+### What it does
+
+- Removes the line from the attribution text Claude Code composes, so Claude is never asked to write it.
+- As a backstop, denies `git commit`, `gh pr create|edit|comment|review`, and `gh issue create|comment` commands that still carry the line, and says what to remove.
+- Ignores the phrase everywhere else. Grepping for it or writing about it in a file is fine.
+
+### Usage
+
+Nothing to run. Once installed, it applies to the whole session.
+
+### When to use it
+
+- You want the co-author trailer for provenance but not the marketing line in your history.
+- Your team's commit or PR format has no room for a footer.
+
+### Limitations
+
+- The backstop reads the Bash command text. A body passed through a file (`gh pr create --body-file`) is not inspected, though the line should already be gone at the source.
+- It is a function-hook plugin (`hooks/register.ts`), so it needs a Claude Code build that loads hook modules. Its tests run with `claude plugin test plugins/attribution-guard`.
 
 
 ## Plugin layout

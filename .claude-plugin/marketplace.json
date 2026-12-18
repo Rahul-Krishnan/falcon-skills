@@ -47,6 +47,11 @@
       "name": "enforce-trash",
       "source": "./plugins/enforce-trash",
       "description": "A best-effort guard that denies Bash and Monitor commands that run rm and points Claude at trash instead, so accidental deletions stay recoverable."
+    },
+    {
+      "name": "attribution-guard",
+      "source": "./plugins/attribution-guard",
+      "description": "Keep the \"Generated with Claude Code\" line out of commits, PRs, and issue comments. Co-author and session trailers stay."
     }
   ]
 }

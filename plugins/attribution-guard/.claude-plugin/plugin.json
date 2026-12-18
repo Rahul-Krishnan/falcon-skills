@@ -1,0 +1,15 @@
+{
+  "name": "attribution-guard",
+  "description": "Strip the \"Generated with Claude\" line from attribution text and deny publishing commands that still carry it",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "hooks",
+    "git",
+    "attribution",
+    "commits",
+    "pull-requests"
+  ]
+}
