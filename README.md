@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills. Ships seven plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, and **crucible**.
+A small marketplace of practical Claude Code skills and hooks. Ships eight plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, and **enforce-trash**.
 
 ## Quick Start
 
@@ -15,6 +15,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install big-brain@falcon-skills
 /plugin install debate@falcon-skills
 /plugin install crucible@falcon-skills
+/plugin install enforce-trash@falcon-skills
 ```
 
 Then run them:
@@ -322,6 +323,39 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 - Agreement between models is evidence, not proof. They can share a blind spot.
 - The files under `/tmp` can be read by other accounts on the same machine.
 - The Claude-only fallback is weaker than real model diversity.
+
+
+## enforce-trash
+
+A best-effort guard against accidental `rm` in the Bash and Monitor tools. When a command would run `rm`, it is denied before it executes and Claude is told to use `trash`, so a deletion stays recoverable. It is not a sandbox.
+
+### What it does
+
+- Reads the command the way a shell would: quotes (including `$'...'`), comments, line continuations, heredocs, `$(...)`, backticks, `${...}` and `$((...))`, nested up to 32 levels. It also knows that words in a `case` pattern, an array or a `[[ ]]` test aren't commands.
+- Checks the command word of every simple command, after keywords such as `do` and `then`, assignments such as `FOO=1`, and wrappers with their options such as `sudo -u root`, `env -i`, `nice -n 5` and `timeout 5`. Any path ending in `/rm` counts, and so do quoted forms such as `'rm'`.
+- Follows commands run by other commands: `xargs` with its options, `find -exec`, `-execdir`, `-ok` and `-okdir`, `fd -x`, `flock`, `watch`, `sh -c` and `bash -lc` strings, `eval`, `trap`, and a heredoc or here-string that a shell reads.
+- Leaves `rm` alone where it is only text: quoted strings, comments, heredoc bodies written to a file, commit messages, `git rm`, `docker rm`, and words that merely contain "rm".
+- Denies with the blocked command quoted back and a reminder that `trash` takes the paths only, with no `-r` or `-f`.
+- If the guard itself fails, or a command is too large or nested too deeply to analyze, it denies the call only when the text contains the word `rm`.
+
+### Usage
+
+Nothing to run. Once installed, it applies to every Bash and Monitor call in the session. You need a `trash` command on your PATH: macOS 15 and later ship one. On macOS 14 and earlier, and on Linux, install one such as `trash-cli`.
+
+For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bin/rm:*)` to your settings. They match command prefixes, so they miss different cases than this guard does.
+
+### When to use it
+
+- You let Claude run shell commands unattended and want accidental deletions to be reversible.
+- You already have a "never rm" rule in CLAUDE.md and want it enforced, not just requested.
+
+### Limitations
+
+- It reads the command text, so anything decided at run time gets through: a command word from a variable or substitution (`$RM foo`, `$(which rm) foo`), aliases and functions, and scripts that call `rm` from a file.
+- Some ways of running a command aren't followed: `su -c`, `parallel` and `ssh`, and a script that reaches a shell through `echo '...' | sh`, `sudo -s`, a parenthesized shell (`cat <<EOF | (sh)`) or a pipe followed by a line break.
+- Deletes that don't use `rm` get through, such as `find -delete`, `git clean`, `rsync --delete`, `unlink`, and `python -c "os.remove(...)"`.
+- It covers the Bash and Monitor tools only.
+- It is a function-hook plugin (`hooks/register.ts`), so it needs a Claude Code build that loads hook modules. It was tested on Claude Code 2.1.356. Its tests run with `claude plugin test plugins/enforce-trash`. The detector's cases also run without Claude Code, on Node 24: `node --test plugins/enforce-trash/hooks/test_detect.mjs`.
 
 
 ## Plugin layout

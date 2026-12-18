@@ -4,7 +4,7 @@
     "name": "Rahul Krishnan"
   },
   "metadata": {
-    "description": "A small marketplace of practical Claude Code skills.",
+    "description": "A small marketplace of practical Claude Code skills and hooks.",
     "version": "0.1.0"
   },
   "plugins": [
@@ -42,6 +42,11 @@
       "name": "crucible",
       "source": "./plugins/crucible",
       "description": "Put one question to Claude, Codex, and Gemini, score whether they converge, and follow up on the disagreements. Reports a split instead of forcing a winner."
+    },
+    {
+      "name": "enforce-trash",
+      "source": "./plugins/enforce-trash",
+      "description": "A best-effort guard that denies Bash and Monitor commands that run rm and points Claude at trash instead, so accidental deletions stay recoverable."
     }
   ]
 }
