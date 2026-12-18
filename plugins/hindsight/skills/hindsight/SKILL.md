@@ -18,8 +18,38 @@ Find recurring friction, mistakes, stale rules, and workflow improvements across
 Invoked via `/hindsight`. Optional arguments:
 - `window=<duration>`: eg `window=7d`, `window=3sessions` (default: max(since last hindsight, last 14 days), or last 14 days if no prior hindsight)
 - `--viz`: after wrap-up, generate a visual HTML report (Organic Earth style) saved to your local reports directory. Off by default. When active, print at Phase 0: "Visual report will be saved locally at the end." The `--viz` flag does NOT affect Phases 0-3e; it only triggers Phase 3f after everything else is done.
-- `--auto`: non-interactive automation mode. Skips Phase 3c (AskUserQuestion) and Phase 3d (user-driven finding review). Instead: auto-applies all LOW/MED NEEDS_APPROVAL findings without prompting; logs HIGH/CRITICAL NEEDS_APPROVAL findings to `~/.claude/state/overnight-flags.md` for human review; writes the full report automatically; exits. Use when invoked from rem-sleep or other automated pipelines where no user is present.
-- `--rules-only`: with `--auto`, narrows what gets auto-applied to rule additions and updates in the Falcon personality files (`~/Projects/falcon/personality/` MEMORY.md, ROUTING.md, SOUL.md). Every other LOW/MED NEEDS_APPROVAL finding (skill or code edits, settings, other files) is logged to overnight-flags instead of applied. rem-sleep passes this. Ignored without `--auto`.
+- `--auto`: non-interactive automation mode. Skips Phase 3c (AskUserQuestion) and Phase 3d (user-driven finding review). Instead: auto-applies LOW/MED NEEDS_APPROVAL findings without prompting, except edits to context files (see [Rule files](#rule-files)); logs HIGH/CRITICAL NEEDS_APPROVAL findings to `~/.claude/state/overnight-flags.md` for human review; writes the full report automatically; exits. Use when invoked from rem-sleep or other automated pipelines where no user is present.
+- `--rules-only`: with `--auto`, narrows what gets auto-applied to rule additions and updates in your rule files (see [Rule files](#rule-files)). Every other LOW/MED NEEDS_APPROVAL finding (skill or code edits, settings, other files) is logged to overnight-flags instead of applied. rem-sleep passes this. Ignored without `--auto`.
+
+### Rule files
+
+Rule files are where your standing instructions live, and where hindsight proposes new rules. With no configuration that is `~/.claude/CLAUDE.md`. If you keep rules in other files, list them in `~/.claude/hindsight/config.json`:
+
+```json
+{
+  "rule_files": {
+    "~/notes/agent/RULES.md": "behavioral rules and universal overrides",
+    "~/notes/agent/WORKFLOW.md": "workflow and formatting corrections"
+  },
+  "context_files": ["~/notes/agent/PROFILE.md"]
+}
+```
+
+- `rule_files` maps each file to what belongs in it. Promoted rules go to the file whose purpose fits, and these are the only files `--rules-only` edits.
+- `context_files` are scanned for staleness and contradictions next to the rule files. No `--auto` run edits them. A file in both lists counts as a context file.
+
+Paths must be absolute or start with `~/`. Phase 0 resolves the config with `scripts/hindsight_config.py`, which reports a `status`:
+
+| Config | `status` | Rule files |
+|---|---|---|
+| No config file | `missing` | `~/.claude/CLAUDE.md` |
+| Valid, no `rule_files` key | `ok` | `~/.claude/CLAUDE.md` |
+| Valid, `"rule_files": {}` | `ok` | None: propose and log rules, never auto-apply them |
+| Exists but can't be read, isn't valid JSON, or has wrong types or unknown keys | `invalid` | None. `--auto` applies nothing at all, since the context files are unknown too, and reports the error |
+
+`missing_files` lists configured files that don't exist, usually because a path is mistyped. `~/.claude/CLAUDE.md` is never listed, since hindsight may create it.
+
+If the script itself fails, treat the config as `invalid`, never as `missing`.
 
 ### Tone Modes
 
@@ -85,8 +115,10 @@ If that returns nothing, no run is in progress and you are starting fresh.
 
 Write state to `/tmp/workflow-${RUN_ID}.json` at start:
 ```json
-{"workflow": "hindsight", "steps": {"phase0": "pending", "phase0_5": "pending", "phase1": "pending", "phase1_5": "pending", "phase2": "pending", "phase3": "pending"}, "gates": [], "open_questions": []}
+{"workflow": "hindsight", "steps": {"phase0": "pending", "phase0_5": "pending", "phase1": "pending", "phase1_5": "pending", "phase2": "pending", "phase3": "pending"}, "gates": [], "open_questions": [], "auto": false, "rules_only": false, "config": null}
 ```
+Set `auto` and `rules_only` from the parsed flags. Phase 0 fills in `config`.
+
 Update each step to `"in_progress"` then `"done"` as you go. Track open questions. Before any exit, re-read: if `open_questions` has items answerable with another search/read/tool call, keep going. On re-entry, skip done steps.
 
 **Gate events:** At each phase transition, append a gate event to `gates[]`:
@@ -127,7 +159,7 @@ Before reading the full pipeline, determine which path applies:
   +--> --auto flag set?
   |      |
   |      +--> YES: Phase 3 (auto mode): 3a header + 3b findings summary (printed),
-  |      |         then auto-apply all LOW/MED NEEDS_APPROVAL findings without prompting,
+  |      |         then auto-apply LOW/MED NEEDS_APPROVAL findings within the 3c limits,
   |      |         log HIGH/CRITICAL NEEDS_APPROVAL to ~/.claude/state/overnight-flags.md,
   |      |         write full report, proceed to 3e wrap-up. Skip 3c (AskUserQuestion)
   |      |         and 3d (finding detail flow).
@@ -140,7 +172,7 @@ Before reading the full pipeline, determine which path applies:
 
 ### Phase 0: Setup
 
-Read setup items 1, 2, and 4 in parallel; item 5 can run alongside them.
+Read setup items 1, 2, 4, and 7 in parallel; item 5 can run alongside them.
 
 1. Read `~/.claude/hindsight/last-retro.json`. Default to the last 14 days if missing; otherwise use `max(since last hindsight, last 14 days)`. Load `unresolved_findings` for recurrence checks. Resurface recurring findings with increased severity; drop those absent from the current window.
 1a. **Resolve session-count windows.** For `window=Nsessions`, enumerate live transcripts and fingerprints across all projects, deduplicate, sort by end timestamp descending, and take the N most recent sessions. Set `setup_context.window` to `[end timestamp of the Nth session, now]`. If fewer than N sessions exist, use all available sessions and note the shortfall in the setup summary. Pass this date range to every subagent.
@@ -156,6 +188,8 @@ Read setup items 1, 2, and 4 in parallel; item 5 can run alongside them.
 5. Count fingerprints within the analysis window in `~/.claude/hindsight/fingerprints/*.json`. These Stop-hook summaries survive transcript removal and sync across machines with `~/.claude`.
 
 6. Run `mkdir -p ~/.claude/hindsight/{logs,reports,fingerprints}` to create output directories.
+
+7. Resolve the [rule files](#rule-files): run `python3 scripts/hindsight_config.py resolve`, with the script path relative to this skill file's directory. Save its output as `config` in the state file and as `setup_context.config`. Later phases use that saved copy and never re-read the config. If `status` is `invalid`, print the `error` now and repeat it in the report. Do the same for each path in `missing_files`; a missing context file is not being protected.
 
 ### Phase 0.5: Pre-flight Session Check
 
@@ -189,6 +223,7 @@ setup_context: {
   session_count: number,
   auto_mode: boolean,
   rules_only: boolean,
+  config: {status: "ok" | "missing" | "invalid", error: string | null, rule_files: {path: purpose}, context_files: string[], missing_files: string[]},
   viz_mode: boolean,
   tone: "neutral" | "roast" | "hype",
   focus: "both" | "human" | "ai"
@@ -197,7 +232,7 @@ setup_context: {
 
 Launch 3 subagents in parallel using the Task tool. Each outputs structured JSON findings.
 
-Use `subagent_type: "general-purpose"` and the inherited session model for all three agents. Their classification and severity work requires judgment; reduce reasoning effort rather than model tier to lower cost. Substitute the Phase 0 window, parser mode, and taxonomy into each prompt. Launch all three in one message so they run concurrently.
+Use `subagent_type: "general-purpose"` and the inherited session model for all three agents. Their classification and severity work requires judgment; reduce reasoning effort rather than model tier to lower cost. Substitute the Phase 0 window, parser mode, taxonomy, and resolved rule and context files into each prompt that asks for them. Launch all three in one message so they run concurrently.
 
 Pass `setup_context.unresolved_findings` to the Transcript Scanner. It must check for recurrence and return matching patterns under the same `category` key with current-window evidence for Phase 2 carry-forward matching.
 
@@ -244,9 +279,9 @@ After all subagents return and pass validation, synthesize their outputs:
    - Auto-apply tier: AUTO_APPLY (internal skill state only), NEEDS_APPROVAL (any user file/memory), DISCUSS (ambiguous)
    - Alternatives with pros/cons
 10. **Promote recurring corrections (3+ threshold):** For any Memory Auditor finding tagged as a promotion candidate (3+ occurrences of the same correction topic), generate a concrete promotion action:
-   - Draft the rule text for the target file the Memory Auditor named (a Falcon personality file in `~/Projects/falcon/personality/`: MEMORY.md for behavioral rules and universal overrides, ROUTING.md for workflow/formatting corrections, SOUL.md for self-awareness; or a specific skill/command)
+   - Draft the rule text for the target file the Memory Auditor named (one of the resolved [rule files](#rule-files), chosen by the purpose its `rule_files` entry gives; or a specific skill/command). With no rule files, draft the rule without a target file
    - Set auto-apply tier to NEEDS_APPROVAL (writes to user files)
-   - Include the memory IDs to deduplicate/delete after promotion (the individual corrections become redundant once the pattern is codified)
+   - Include the memory IDs to deduplicate/delete after promotion. Delete them only once the rule has been written to its target file and read back; if the promotion is logged instead of applied, keep them (the individual corrections become redundant once the pattern is codified)
    - Present in Phase 3 with a distinct `[PROMOTE]` tag so promotions are visually distinct from regular findings
 11. **Execute AUTO_APPLY** actions (internal state only: rotate old log files, clean temp data from `/tmp/hindsight_*` if present from fallback mode, remove fingerprint files older than 90 days from `~/.claude/hindsight/fingerprints/`). Remove files with `trash <path>`, never `rm`, and list the trashed paths in the changelog.
 
@@ -333,7 +368,16 @@ Format rules:
 
 **If `auto=true` (--auto flag set):** Skip AskUserQuestion and the finding detail flow entirely. Execute the following instead:
 
-1. Auto-apply all LOW and MEDIUM severity NEEDS_APPROVAL findings without prompting. If `rules_only` is true (read it from state), apply only those whose action adds or updates a rule in Falcon MEMORY.md, ROUTING.md or SOUL.md, and append the rest to the `## Hindsight` section as `- [ ] [SEV] <category>: <pattern> — <proposed_action>` (step 2's format). Before the first auto-edit to any file, copy it to `~/.claude/hindsight/backups/YYYY-MM-DD/`. For each applied finding, log: `[AUTO-APPLIED] #N [SEV] <category>: <action taken>`.
+1. Read `rules_only` and `config` from the state file, then auto-apply LOW and MEDIUM severity NEEDS_APPROVAL findings without prompting, within these limits:
+   - Change standing rules only in a path listed in `config.rule_files`. That covers adding, editing, removing, moving, and merging rules, and both files when a rule moves between two. When the list is empty, apply no rule edits.
+   - Never edit or create a path in `config.missing_files`.
+   - Never edit a path in `config.context_files`.
+   - If `rules_only` is true, apply nothing except rule additions and updates in those files.
+   - If `config.status` is `invalid`, or `config` is absent from the state file, apply nothing.
+
+   Before the first auto-edit to any file, run `python3 scripts/hindsight_config.py backup <file>` (path relative to this skill file's directory). It prints the backup's location and never overwrites an earlier one. If it exits non-zero, do not edit that file.
+
+   For each applied finding, log: `[AUTO-APPLIED] #N [SEV] <category>: <action taken>`. Append every finding held back by a limit or a failed backup to the `## Hindsight` section as `- [ ] [SEV] <category>: <pattern> — <proposed_action>` (step 2's format). If `config.status` is `invalid`, also append `- [ ] [HIGH] config: <error>`. Append `- [ ] [HIGH] config: <path> does not exist` for each path in `config.missing_files`.
 2. Collect all HIGH and CRITICAL severity NEEDS_APPROVAL findings. Append them to `~/.claude/state/overnight-flags.md` under a `## Hindsight` section (create the section if not present; do not overwrite existing content in the file: append only):
    ```markdown
    ## Hindsight
