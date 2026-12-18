@@ -1,0 +1,15 @@
+{
+  "name": "session-activity-monitor",
+  "description": "PostToolUse monitor that counts writes, searches, subagents and transcript size per session and nudges once per threshold",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "hooks",
+    "monitoring",
+    "sessions",
+    "guardrail",
+    "context"
+  ]
+}
