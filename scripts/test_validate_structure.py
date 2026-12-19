@@ -125,21 +125,63 @@ user-invocable: true
 """
 
 
-def build_tree(root, skill=GOOD_SKILL, plugin=GOOD_PLUGIN, evals=GOOD_EVAL,
-               marketplace=GOOD_MARKETPLACE, skill_bytes=None, evals_dir="evals"):
-    skill_dir = root / "plugins" / "demo" / "skills" / "demo"
-    (skill_dir / evals_dir).mkdir(parents=True)
-    (root / "plugins" / "demo" / ".claude-plugin").mkdir(parents=True)
-    (root / ".claude-plugin").mkdir(parents=True)
+# A hook-only plugin: no skills/ tree, just hooks/hooks.json and the files it runs.
+GOOD_HOOKS = {
+    "hooks": {
+        "PostToolUse": [{
+            "hooks": [{"type": "command", "command": 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/tick.sh"'}],
+        }],
+    },
+}
+GOOD_HOOK_FILES = {"hooks/tick.sh": "#!/bin/bash\n", "hooks/test_tick.sh": "#!/bin/bash\n"}
+GOOD_MODULE_HOOKS = {"modules": ["./register.ts"]}
+GOOD_MODULE_FILES = {
+    "hooks/register.ts": "export const register = () => {}\n",
+    "hooks/register.test.ts": "// tests\n",
+}
 
-    if skill_bytes is not None:
-        (skill_dir / "SKILL.md").write_bytes(skill_bytes)
-    else:
-        (skill_dir / "SKILL.md").write_text(skill)
-    (root / "plugins" / "demo" / ".claude-plugin" / "plugin.json").write_text(json.dumps(plugin))
-    (skill_dir / evals_dir / "eval_criteria.json").write_text(json.dumps(evals))
+
+def command_hooks(command):
+    """hooks.json with one PostToolUse command hook running `command`."""
+    return {"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": command}]}]}}
+
+
+def event_hooks(entries):
+    return {"hooks": {"PostToolUse": entries}}
+
+
+def build_tree(root, skill=GOOD_SKILL, plugin=GOOD_PLUGIN, evals=GOOD_EVAL,
+               marketplace=GOOD_MARKETPLACE, skill_bytes=None, evals_dir="evals",
+               with_skill=True, hooks=None, hooks_text=None, hook_files=None):
+    plugin_dir = root / "plugins" / "demo"
+    (plugin_dir / ".claude-plugin").mkdir(parents=True)
+    (root / ".claude-plugin").mkdir(parents=True)
+    (plugin_dir / ".claude-plugin" / "plugin.json").write_text(json.dumps(plugin))
     (root / ".claude-plugin" / "marketplace.json").write_text(json.dumps(marketplace))
+
+    if with_skill:
+        skill_dir = plugin_dir / "skills" / "demo"
+        (skill_dir / evals_dir).mkdir(parents=True)
+        if skill_bytes is not None:
+            (skill_dir / "SKILL.md").write_bytes(skill_bytes)
+        else:
+            (skill_dir / "SKILL.md").write_text(skill)
+        (skill_dir / evals_dir / "eval_criteria.json").write_text(json.dumps(evals))
+
+    if hooks is not None or hooks_text is not None:
+        (plugin_dir / "hooks").mkdir(parents=True, exist_ok=True)
+        (plugin_dir / "hooks" / "hooks.json").write_text(
+            hooks_text if hooks_text is not None else json.dumps(hooks)
+        )
+    for relative, content in (hook_files or {}).items():
+        target = plugin_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
     return root
+
+
+def hook_only(hooks=GOOD_HOOKS, hook_files=GOOD_HOOK_FILES, **kwargs):
+    return {"with_skill": False, "hooks": hooks, "hook_files": hook_files, **kwargs}
 
 
 def outcome_suite(case=None, **updates):
@@ -182,6 +224,133 @@ CASES = [
     ("eval source in <name>-evals/ is still validated",
      {"evals_dir": "demo-evals", "evals": {**GOOD_EVAL, "project": ""}},
      "fail", "missing or empty 'project'"),
+
+    # Hook-only plugins: hooks/hooks.json stands in for the skill tree.
+    ("a hook-only plugin with a command hook passes", hook_only(), "pass"),
+    ("a hook-only plugin with a function-hook module passes",
+     hook_only(hooks=GOOD_MODULE_HOOKS, hook_files=GOOD_MODULE_FILES), "pass"),
+    ("a plugin may ship a skill and hooks together",
+     {"hooks": GOOD_HOOKS, "hook_files": GOOD_HOOK_FILES}, "pass"),
+    ("a plugin with neither a skill nor hooks", {"with_skill": False},
+     "fail", "ships neither a skill"),
+    ("hooks.json is not valid JSON", hook_only(hooks=None, hooks_text="{not json"),
+     "fail", "invalid JSON"),
+    ("hooks.json is a list", hook_only(hooks=[GOOD_HOOKS]), "fail", "must be a JSON object"),
+    ("hooks.json declares no hooks and no modules", hook_only(hooks={"hooks": {}}),
+     "fail", "declares no hooks"),
+    ("hooks.json 'hooks' is a list", hook_only(hooks={"hooks": ["PostToolUse"]}),
+     "fail", "'hooks' must be an object"),
+    ("hooks.json 'modules' is a string", hook_only(hooks={"modules": "./register.ts"}),
+     "fail", "'modules' must be a list"),
+    ("a command hook points at a script the plugin does not ship",
+     hook_only(hook_files={}), "fail", "hooks/tick.sh"),
+    ("a module the plugin does not ship",
+     hook_only(hooks=GOOD_MODULE_HOOKS, hook_files={}), "fail", "register.ts"),
+    ("a module path that climbs out of the plugin",
+     hook_only(hooks={"modules": ["../../other/register.ts"]}, hook_files={}),
+     "fail", "outside the plugin"),
+
+    # Every spelling of the plugin root is checked, not only "${CLAUDE_PLUGIN_ROOT}/".
+    ("an unbraced $CLAUDE_PLUGIN_ROOT path to a shipped script passes",
+     hook_only(hooks=command_hooks("bash $CLAUDE_PLUGIN_ROOT/hooks/tick.sh")), "pass"),
+    ("an unbraced $CLAUDE_PLUGIN_ROOT path to a missing script",
+     hook_only(hooks=command_hooks("bash $CLAUDE_PLUGIN_ROOT/hooks/gone.sh")),
+     "fail", "hooks/gone.sh"),
+    ("a root quoted by itself with a shipped script passes",
+     hook_only(hooks=command_hooks('bash "${CLAUDE_PLUGIN_ROOT}"/hooks/tick.sh')), "pass"),
+    ("a root quoted by itself with a missing script",
+     hook_only(hooks=command_hooks('bash "${CLAUDE_PLUGIN_ROOT}"/hooks/gone.sh')),
+     "fail", "hooks/gone.sh"),
+    ("a plugin script run by a bare relative path",
+     hook_only(hooks=command_hooks("bash hooks/tick.sh")), "fail", "CLAUDE_PLUGIN_ROOT"),
+    ("a bare relative plugin script followed by shell punctuation",
+     hook_only(hooks=command_hooks("bash 'hooks/tick.sh'; true")), "fail", "CLAUDE_PLUGIN_ROOT"),
+    ("a relative path after cd into the plugin root passes",
+     hook_only(hooks=command_hooks('cd "${CLAUDE_PLUGIN_ROOT}" && bash hooks/tick.sh')), "pass"),
+    ("a relative path that is not a plugin file is left alone",
+     hook_only(hooks=command_hooks("bash scripts/lint.sh")), "pass"),
+    ("a plugin path outside a command field is not checked",
+     hook_only(hooks={"hooks": {"PostToolUse": [{"hooks": [{
+         "type": "command", "command": 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/tick.sh"',
+         "statusMessage": "see ${CLAUDE_PLUGIN_ROOT}/docs/gone.md"}]}]}}), "pass"),
+
+    # Commands that reach a directory, a PATH entry, a glob or a computed name are valid.
+    ("cd into a plugin directory passes",
+     hook_only(hooks=command_hooks("cd ${CLAUDE_PLUGIN_ROOT}/hooks && ./tick.sh")), "pass"),
+    ("a plugin directory on PATH passes",
+     hook_only(hooks=command_hooks('PATH="${CLAUDE_PLUGIN_ROOT}/bin:$PATH" tick'),
+               hook_files={**GOOD_HOOK_FILES, "bin/tick": "#!/bin/bash\n"}), "pass"),
+    ("a missing plugin directory on PATH",
+     hook_only(hooks=command_hooks('PATH="${CLAUDE_PLUGIN_ROOT}/bin:$PATH" tick')),
+     "fail", "'bin'"),
+    ("a glob under a plugin directory passes",
+     hook_only(hooks=command_hooks("for f in ${CLAUDE_PLUGIN_ROOT}/hooks/*.sh; do bash $f; done")),
+     "pass"),
+    ("a script name completed by a variable passes",
+     hook_only(hooks=command_hooks("bash ${CLAUDE_PLUGIN_ROOT}/hooks/tick-$OS.sh")), "pass"),
+    ("a computed script name under a misspelled directory",
+     hook_only(hooks=command_hooks("bash ${CLAUDE_PLUGIN_ROOT}/hoks/tick-$OS.sh")),
+     "fail", "'hoks'"),
+    ("the plugin root itself passes",
+     hook_only(hooks=command_hooks("ls ${CLAUDE_PLUGIN_ROOT}/.")), "pass"),
+    ("a module that is a directory",
+     hook_only(hooks={"modules": ["./lib"]},
+               hook_files={**GOOD_MODULE_FILES, "hooks/lib/index.ts": ""}),
+     "fail", "is not a file"),
+
+    # Paths come straight from JSON, so the unusable ones must be reported, not raised.
+    ("a module path with a NUL byte",
+     hook_only(hooks={"modules": ["a\u0000b"]}, hook_files=GOOD_MODULE_FILES),
+     "fail", "not a usable path"),
+    ("a command path with a NUL byte",
+     hook_only(hooks=command_hooks("bash ${CLAUDE_PLUGIN_ROOT}/hooks/a\u0000b.sh")),
+     "fail", "not a usable path"),
+    # Python 3.14 stopped raising here, so the wording varies by version; the report does not.
+    ("a module path longer than the filesystem allows",
+     hook_only(hooks={"modules": ["./" + "a" * 5000]}, hook_files=GOOD_MODULE_FILES),
+     "fail", "module './aaaa"),
+    ("a module path with a lone surrogate",
+     hook_only(hooks=None, hooks_text='{"modules": ["./\\ud800.ts"]}',
+               hook_files=GOOD_MODULE_FILES),
+     "fail", "not a usable path"),
+
+    # An event has to carry hooks to count as shipping any.
+    ("a hook event with no entries", hook_only(hooks=event_hooks([])),
+     "fail", "non-empty list"),
+    ("a hook event that is a bare command string", hook_only(hooks=event_hooks("bash tick.sh")),
+     "fail", "non-empty list"),
+    ("a hook event entry that is not an object", hook_only(hooks=event_hooks(["bash tick.sh"])),
+     "fail", "non-empty list"),
+    ("a hook event entry with no hooks of its own", hook_only(hooks=event_hooks([{}])),
+     "fail", "'hooks' list"),
+    ("a hook event entry whose hooks list is empty",
+     hook_only(hooks=event_hooks([{"matcher": "Bash", "hooks": []}])), "fail", "'hooks' list"),
+
+    # hooks/hooks.json is the one place this repo keeps hooks.
+    ("plugin.json declares hooks inline",
+     {"plugin": {**GOOD_PLUGIN, "hooks": GOOD_HOOKS["hooks"]}}, "fail", "declares 'hooks'"),
+    ("plugin.json points at a hooks file",
+     hook_only(plugin={**GOOD_PLUGIN, "hooks": "./hooks/hooks.json"}), "fail", "declares 'hooks'"),
+    ("a hooks/ directory with no hooks.json beside a skill",
+     {"hook_files": {"hooks/tick.sh": "#!/bin/bash\n"}}, "fail", "must hold hooks/hooks.json"),
+    ("a hooks/ directory with no hooks.json and no skill",
+     {"with_skill": False, "hook_files": {"hooks/tick.sh": "#!/bin/bash\n"}},
+     "fail", "must hold hooks/hooks.json"),
+
+    # Hooks have no eval suite, so a hook plugin has to ship a test.
+    ("a command-hook plugin with no test file",
+     hook_only(hook_files={"hooks/tick.sh": "#!/bin/bash\n"}), "fail", "ships no tests"),
+    ("a module plugin with no test file",
+     hook_only(hooks=GOOD_MODULE_HOOKS, hook_files={"hooks/register.ts": ""}),
+     "fail", "ships no tests"),
+    ("a python hook test counts",
+     hook_only(hook_files={"hooks/tick.sh": "#!/bin/bash\n", "hooks/test_tick.py": ""}), "pass"),
+
+    ("a hook-only plugin is still held to the plugin.json contract",
+     hook_only(plugin={**GOOD_PLUGIN, "keywords": []}), "fail", "'keywords'"),
+    ("a broken skill is still reported when hooks are present",
+     {"hooks": GOOD_HOOKS, "hook_files": GOOD_HOOK_FILES, "skill": SKILL_TOP_LEVEL_NO_TOOLS},
+     "fail", "missing or empty 'allowed-tools'"),
 
     ("outcome execution suite needs no weighted dimensions or fixtures",
      outcome_suite(), "pass"),

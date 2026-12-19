@@ -5,11 +5,17 @@ The canonical layout:
 
     plugins/<name>/
       .claude-plugin/plugin.json         required
-      skills/<name>/                     required, dir name == plugin name
+      skills/<name>/                     a skill plugin; dir name == plugin name
         SKILL.md                         required
         <name>-evals/eval_criteria.json  required eval source (legacy: evals/eval_criteria.json)
         evals/                           generated native cases (claude plugin eval)
         references/                      optional
+      hooks/hooks.json                   a hook plugin; command hooks and/or modules
+
+A plugin ships a skill, hooks, or both, and must ship at least one. Hooks carry no eval
+suite: they are code, so their tests sit beside them rather than in eval_criteria.json.
+What is checked instead is that every script or module hooks.json points at is in the
+plugin, since a missing one fails only at install time, on someone else's machine.
 
 `references/` is deliberately unchecked. Only hindsight has content worth splitting
 out, and requiring empty dirs elsewhere would be cargo-culting.
@@ -43,6 +49,15 @@ EVAL_DIMENSIONS = {
 }
 PLUGIN_JSON_FIELDS = ["name", "description", "version", "keywords"]
 TEST_CASE_FIELDS = ["id", "name", "prompt", "checks"]
+
+# Paths a command hook reaches inside the plugin. The root is spelled three ways in
+# practice: ${CLAUDE_PLUGIN_ROOT}/x, $CLAUDE_PLUGIN_ROOT/x and "${CLAUDE_PLUGIN_ROOT}"/x.
+# The path ends at shell syntax, and the second group records when it ended at an
+# expansion or glob, where only the directory in front of it can be checked.
+PLUGIN_ROOT_PATH_RE = re.compile(
+    r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT\b)\"?/([^\s\"'\\;|&):$<>,*?]+)([$*?])?"
+)
+HOOK_TEST_GLOBS = ("test_*.sh", "test_*.py", "*.test.ts")
 
 KEY_RE = re.compile(r"^( *)([\w-]+):\s*(.*?)\s*$")
 SEQ_ITEM_RE = re.compile(r"^( *)-\s+(.*?)\s*$")
@@ -202,6 +217,9 @@ def check_plugin_json(plugin_dir, name, v):
 
     if data.get("name") and data["name"] != name:
         v.add(manifest, f"name '{data['name']}' does not match plugin dir '{name}'")
+
+    if "hooks" in data:
+        v.add(manifest, "declares 'hooks'; this repo keeps a plugin's hooks in hooks/hooks.json")
 
 
 def check_skill_md(skill_dir, name, v):
@@ -380,6 +398,121 @@ def check_dimensions(evals, dimensions, v):
         v.add(evals, f"dimension weights sum to {total}, expected 1.0")
 
 
+def iter_commands(value):
+    """Yield every string stored under a "command" key anywhere inside a parsed JSON value."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "command" and isinstance(item, str):
+                yield item
+            else:
+                yield from iter_commands(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from iter_commands(item)
+
+
+def locate(plugin_dir, base, relative):
+    """Resolve a path from hooks.json. Returns (target, inside the plugin), or None when the
+    string cannot be a path at all (a NUL byte, a lone surrogate, a name too long)."""
+    try:
+        root = plugin_dir.resolve()
+        target = (base / relative).resolve()
+        target.exists()  # surfaces the errors a later exists()/is_file() would raise
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return target, target == root or root in target.parents
+
+
+def check_hook_target(manifest, plugin_dir, base, relative, label, v, allow_dir=False):
+    """A path hooks.json names must resolve inside the plugin: to a file, or for a command
+    path to a file or directory, since commands also cd into and glob over directories."""
+    located = locate(plugin_dir, base, relative)
+    if located is None:
+        v.add(manifest, f"{label} {relative!r} is not a usable path")
+        return
+    target, inside = located
+    if not inside:
+        v.add(manifest, f"{label} {relative!r} resolves outside the plugin")
+    elif allow_dir and not target.exists():
+        v.add(manifest, f"{label} {relative!r} does not exist in the plugin")
+    elif not allow_dir and not target.is_file():
+        v.add(manifest, f"{label} {relative!r} is not a file in the plugin")
+
+
+def check_command(manifest, plugin_dir, command, v):
+    if "CLAUDE_PLUGIN_ROOT" not in command:
+        # Hooks run from the user's project, so a relative path to a plugin file works in
+        # this repo and breaks once the plugin is installed.
+        for token in command.split():
+            token = token.strip("\"';&|()")
+            if "/" not in token or token.startswith(("/", "~", "$", "-")):
+                continue
+            located = locate(plugin_dir, plugin_dir, token)
+            if located and located[1] and located[0].is_file():
+                v.add(manifest, f"command runs {token!r} relative to the working directory; "
+                                "hooks run from the user's project, so reach plugin files "
+                                "through ${CLAUDE_PLUGIN_ROOT}")
+        return
+    for relative, cut_short in PLUGIN_ROOT_PATH_RE.findall(command):
+        if cut_short:
+            relative = relative.rpartition("/")[0] or "."
+        check_hook_target(manifest, plugin_dir, plugin_dir, relative, "command path", v,
+                          allow_dir=True)
+
+
+def check_hook_events(manifest, hooks, v):
+    """Each event maps to a non-empty list of matcher groups, each carrying its own hooks."""
+    for event, groups in hooks.items():
+        if (not isinstance(groups, list) or not groups
+                or not all(isinstance(group, dict) for group in groups)):
+            v.add(manifest, f"'hooks.{event}' must be a non-empty list of objects")
+            continue
+        for group in groups:
+            inner = group.get("hooks")
+            if not isinstance(inner, list) or not inner:
+                v.add(manifest, f"'hooks.{event}' entries each need a non-empty 'hooks' list")
+                break
+
+
+def check_hooks(plugin_dir, v):
+    hooks_dir = plugin_dir / "hooks"
+    manifest = hooks_dir / "hooks.json"
+    if not manifest.is_file():
+        v.add(manifest, "missing (a hooks/ directory must hold hooks/hooks.json)")
+        return
+    if not any(any(hooks_dir.glob(pattern)) for pattern in HOOK_TEST_GLOBS):
+        v.add(hooks_dir, "ships no tests (add hooks/test_*.sh, hooks/test_*.py or hooks/*.test.ts)")
+
+    data = load_json(manifest, v)
+    if data is None:
+        return
+    if not isinstance(data, dict):
+        v.add(manifest, f"must be a JSON object, found {type(data).__name__}")
+        return
+
+    hooks = data.get("hooks", {})
+    modules = data.get("modules", [])
+    if not isinstance(hooks, dict):
+        v.add(manifest, f"'hooks' must be an object keyed by event, found {type(hooks).__name__}")
+        return
+    if not isinstance(modules, list):
+        v.add(manifest, f"'modules' must be a list of paths, found {type(modules).__name__}")
+        return
+    if not hooks and not modules:
+        v.add(manifest, "declares no hooks and no modules")
+        return
+
+    check_hook_events(manifest, hooks, v)
+    for command in iter_commands(hooks):
+        check_command(manifest, plugin_dir, command, v)
+    # Module paths are relative to hooks.json itself.
+    for module in modules:
+        if not isinstance(module, str) or not module:
+            v.add(manifest, "'modules' entries must be nonempty strings")
+            continue
+        check_hook_target(manifest, plugin_dir, manifest.parent, module, "module", v)
+
+
 def check_marketplace(root, plugin_names, v):
     marketplace = root / ".claude-plugin" / "marketplace.json"
     if not marketplace.is_file():
@@ -437,6 +570,15 @@ def main():
         check_plugin_json(plugin_dir, name, v)
 
         skill_dir = plugin_dir / "skills" / name
+        has_skills = (plugin_dir / "skills").is_dir()
+        has_hooks = (plugin_dir / "hooks").is_dir()
+        if not has_skills and not has_hooks:
+            v.add(plugin_dir, f"ships neither a skill (skills/{name}/SKILL.md) nor hooks (hooks/hooks.json)")
+            continue
+        if has_hooks:
+            check_hooks(plugin_dir, v)
+        if not has_skills:
+            continue
         if not skill_dir.is_dir():
             v.add(skill_dir, f"missing (skill dir must be named after the plugin: skills/{name}/)")
             continue

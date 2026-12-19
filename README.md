@@ -208,13 +208,16 @@ Every plugin in this marketplace follows the same shape:
 ```
 plugins/<name>/
   .claude-plugin/plugin.json         required
-  skills/<name>/                     required, dir name matches the plugin name
+  skills/<name>/                     a skill plugin; dir name matches the plugin name
     SKILL.md                         required
     <name>-evals/eval_criteria.json  required, the eval source you edit
     evals/                           generated native cases for `claude plugin eval`
     references/                      optional
     scripts/                         optional
+  hooks/hooks.json                   a hook plugin; command hooks and/or modules
 ```
+
+A plugin ships a skill, hooks, or both, and has to ship at least one.
 
 A skill that shells out to its own script must not hardcode an install path. It runs
 both as an installed plugin and as a local skill in `~/.claude/skills/`, and the script
@@ -257,6 +260,24 @@ remain per-case assertions. These legacy measurements are not v3 outcomes.
 must exist. Each entry needs a `name`, a `description`, and a `source` path that resolves
 to a real directory. Adding a plugin directory without adding it here fails the check, and
 so does the reverse.
+
+**`hooks/hooks.json`** makes a plugin a hook plugin, with or without a skill beside it.
+It is the only place this repo keeps hooks: a `hooks` key in `plugin.json` fails the check,
+and so does a `hooks/` directory with no `hooks.json`. The file needs a non-empty `hooks`
+object, a non-empty `modules` list (function-hook modules), or both. Each event in `hooks`
+maps to a non-empty list of matcher groups, each with its own non-empty `hooks` list.
+
+Every path a command reaches through `CLAUDE_PLUGIN_ROOT` has to exist inside the plugin,
+and every module path has to be a file there: a missing one would otherwise fail only
+after someone installs it. A command with no `CLAUDE_PLUGIN_ROOT` that names a plugin file
+by relative path (`bash hooks/tick.sh`) fails too, because hooks run from the user's
+project. The command check reads paths, not shell, so a path built from a variable or a
+glob is checked only as far as its directory.
+
+Hooks carry no eval suite, so a hook plugin has to ship at least one test next to the
+code: `hooks/test_*.sh`, `hooks/test_*.py` or `hooks/*.test.ts`. CI runs the `.sh` and
+`.py` tests. Function-hook module tests (`*.test.ts`) need the Claude Code CLI and run
+locally with `claude plugin test plugins/<name>`.
 
 **`references/`** is optional. Use it when a skill has content worth splitting out of
 SKILL.md, as hindsight does. Do not create an empty one just to make the trees match.
