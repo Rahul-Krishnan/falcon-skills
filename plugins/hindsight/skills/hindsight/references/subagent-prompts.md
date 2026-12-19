@@ -30,32 +30,15 @@ json.dump(fps, sys.stdout)
   # Defer memory collection to MCP.
   touch /tmp/hindsight_memory_pending &
 
-  # Discover Falcon, user, and project configuration files.
-  python3 -c "
-import os, json
-ws = {}
-# Falcon personality workspace
-for n in ['MEMORY.md','ROUTING.md','USER.md','TASTE.md','SOUL.md','IDENTITY.md']:
-    p = os.path.expanduser(f'~/Projects/falcon/personality/{n}')
-    if os.path.isfile(p): ws[n] = p
-# Generic CC config
-for p in [os.path.expanduser('~/.claude/CLAUDE.md'), os.path.expanduser('~/AGENTS.md')]:
-    if os.path.isfile(p): ws[os.path.basename(p)] = p
-# Project-level
-for p in ['CLAUDE.md', '.claude/CLAUDE.md']:
-    if os.path.isfile(p): ws['project-CLAUDE.md'] = os.path.abspath(p); break
-json.dump(ws, open('/tmp/hindsight_ws_manifest.json','w'))
-# Copy discovered files for the scanner.
-for name, path in ws.items():
-    tag = name.replace('.md','').lower().replace(' ','-')
-    try:
-        import shutil; shutil.copy2(path, f'/tmp/hindsight_ws_{tag}.md')
-    except: pass
-" 2>/dev/null &
-
   wait
+
+  # Rule, context, user, and project configuration files. Runs last and in the foreground
+  # so its exit status decides whether collection is reported complete.
+  python3 "<skill dir>/scripts/hindsight_config.py" collect
 ) && echo "Collection complete"
 ```
+
+Replace `<skill dir>` with the directory that holds SKILL.md. `collect` clears its output from earlier runs, then writes `/tmp/hindsight_ws_manifest.json`, which maps each source path to its copy in `/tmp`. If "Collection complete" does not print, do not use the manifest: read the files listed in the prompt for Subagent 3 directly.
 
 Then call `memory_recall` (MCP tool, can't be backgrounded) to collect memory data.
 
@@ -186,11 +169,13 @@ Check each prior pattern for recurrence. Report matches under the same taxonomy 
 prompt: |
   You are auditing the user's memory system for staleness, contradictions, and gaps.
 
+  RULE FILES: [paste setup_context.config.rule_files, each path with its purpose, or "none"]
+
   INSTRUCTIONS:
 
   1. CHECK FOR MEMORY DB:
      Try: memory_recall with context="all corrections and preferences" expanded_query="corrections preferences rules behavioral patterns decisions" limit=50
-     Note: the full MCP tool name varies by installation (eg mcp__falcon-memory__memory_recall). Search available tools for "memory_recall" if the short name fails.
+     Note: the full MCP tool name varies by installation (eg mcp__<server>__memory_recall). Search available tools for "memory_recall" if the short name fails.
      If the tool is not available, output: {"available": false, "reason": "memory_recall not available"}
 
   2. IF AVAILABLE, pull memories in parallel (issue all 3 calls in a single message):
@@ -204,7 +189,7 @@ prompt: |
      c. Staleness: memories referencing things that are likely outdated (old dates, completed projects)
      d. Correction clusters: many corrections about the same topic (indicates a persistent problem)
      e. Gaps: important behavioral rules that should exist but don't
-     f. Promotion candidates (3+ threshold): corrections or preferences about the same topic that appear 3+ times. Propose a rule for MEMORY.md, ROUTING.md, SOUL.md, or a skill/command file. Include the topic, occurrence count, target file, and draft rule.
+     f. Promotion candidates (3+ threshold): corrections or preferences about the same topic that appear 3+ times. Propose a rule for one of the user's rule files, or a skill/command file. Pick the rule file whose purpose fits from RULE FILES above. If that list is empty, leave the target file blank. Include the topic, occurrence count, target file, and draft rule.
 
   4. OUTPUT FORMAT (strict JSON):
      {
@@ -232,13 +217,14 @@ prompt: |
 prompt: |
   You are scanning workspace configuration files for rule drift, staleness, and contradictions.
 
+  RULE FILES: [paste setup_context.config.rule_files, each path with its purpose, or "none"]
+  CONTEXT FILES: [paste setup_context.config.context_files, or "none"]
+
   INSTRUCTIONS:
 
   1. DISCOVER WORKSPACE FILES:
-     First, try reading /tmp/hindsight_ws_manifest.json (created during parallel collection).
-     If it exists, it maps filename → path for all discovered config files.
-     If it doesn't exist, scan these locations manually (read in parallel, skip missing):
-     - ~/Projects/falcon/personality/ (MEMORY.md, ROUTING.md, USER.md, TASTE.md, SOUL.md, IDENTITY.md)
+     Read these in parallel, skipping any that are missing:
+     - every path in RULE FILES and CONTEXT FILES above
      - ~/AGENTS.md
      - ~/.claude/CLAUDE.md
      - CLAUDE.md or .claude/CLAUDE.md in current directory

@@ -63,6 +63,14 @@ KEY_RE = re.compile(r"^( *)([\w-]+):\s*(.*?)\s*$")
 SEQ_ITEM_RE = re.compile(r"^( *)-\s+(.*?)\s*$")
 BLOCK_SCALARS = (">", "|", ">-", "|-", ">+", "|+")
 
+# Plugins are published from a live install, so paths that only exist on the author's
+# machine ride along unless something stops them: an absolute macOS home, or a personal
+# project tree under ~/Projects. Paths under ~/.claude are the same for every user.
+MACHINE_PATH_RE = re.compile(
+    r"/Users/[^/\s\"'`]+|(?:~|\$HOME|\$\{HOME\})/Projects(?![\w-])"
+)
+GENERATED_DIRS = {"__pycache__", "grades", "output", "node_modules"}
+
 
 class Violations:
     def __init__(self):
@@ -220,6 +228,25 @@ def check_plugin_json(plugin_dir, name, v):
 
     if "hooks" in data:
         v.add(manifest, "declares 'hooks'; this repo keeps a plugin's hooks in hooks/hooks.json")
+
+
+def check_machine_paths(plugin_dir, v):
+    """Flag text files that name a path from the machine the plugin was published from."""
+    for path in sorted(plugin_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        if GENERATED_DIRS & set(path.relative_to(plugin_dir).parts):
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue  # binary or unreadable; SKILL.md encoding is reported by its own check
+        for number, line in enumerate(lines, 1):
+            match = MACHINE_PATH_RE.search(line)
+            if match:
+                v.add(path, f"line {number}: machine-specific path '{match.group(0)}' "
+                            "(use a path under ~/.claude or make it configurable)")
+                break  # one report per file is enough to send someone to it
 
 
 def check_skill_md(skill_dir, name, v):
@@ -567,6 +594,7 @@ def main():
 
     for plugin_dir in plugin_dirs:
         name = plugin_dir.name
+        check_machine_paths(plugin_dir, v)
         check_plugin_json(plugin_dir, name, v)
 
         skill_dir = plugin_dir / "skills" / name

@@ -62,7 +62,9 @@ It is not for single-session questions like "what did I do last session." Those 
 - **session-history skill**: if installed, hindsight uses its `cclog.py` for a more robust transcript parser. Without it, hindsight falls back to a built-in parser.
 - **A memory MCP server**: if you run one exposing `memory_recall`, the memory auditor will analyze your stored corrections and preferences for staleness and contradictions. Without it, that subagent is skipped.
 
-Neither is required. Hindsight works on live transcripts alone.
+- **Rule files outside `~/.claude/CLAUDE.md`**: if your standing rules live elsewhere, list them in `~/.claude/hindsight/config.json` (`rule_files` maps each file to what belongs in it, `context_files` are scanned but never auto-edited). Promoted rules and `--rules-only` edits go to the rule files. Without the config, or without a `rule_files` key, hindsight uses `~/.claude/CLAUDE.md`. An empty `rule_files` means no rules are auto-edited, and a config that can't be read or has an unknown key stops every auto-edit; hindsight logs its proposals for you instead.
+
+None of these is required. Hindsight works on live transcripts alone.
 
 ### Limitations
 
@@ -286,6 +288,12 @@ Descriptions in `marketplace.json`, `plugin.json`, and `SKILL.md` are intentiona
 different: one is for a human browsing plugins, one is for the loader, and one is the
 trigger string the model reads. They describe the same plugin to three different readers.
 The `name` is what has to agree across all three.
+
+**Machine-specific paths** fail the check. Plugins here are published from a live install,
+so an absolute macOS home (`/Users/<name>`) or a personal project tree (`~/Projects`, also
+spelled with `$HOME`) is reported in any file that reads as UTF-8 text. Generated
+directories (`__pycache__`, `grades`, `output`, `node_modules`) are skipped. Use a path under
+`~/.claude`, or make the location configurable.
 
 ### Checking it
 
