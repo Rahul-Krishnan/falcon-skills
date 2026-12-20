@@ -27,6 +27,11 @@
       "name": "hone",
       "source": "./plugins/hone",
       "description": "Improve your own skills, commands, hooks, and scripts using actual task outcomes. Compare candidates and model migrations, preserve user requirements, and simplify instructions with evidence."
+    },
+    {
+      "name": "big-brain",
+      "source": "./plugins/big-brain",
+      "description": "Stress-test an idea, plan, or decision across five dimensions: feasibility, risk, alternatives, second-order effects, and what's missing. Each gets a verdict, then one overall call."
     }
   ]
 }

@@ -1,0 +1,402 @@
+{
+  "project": "big-brain",
+  "skill_name": "big-brain",
+  "dimensions": {
+    "task_completion": 0.3,
+    "invocation": 0.2,
+    "efficiency": 0.2,
+    "best_practices": 0.15,
+    "business_impact": 0.15
+  },
+  "test_cases": [
+    {
+      "id": "tc1",
+      "name": "standard_invocation_technical",
+      "category": "task_completion",
+      "test_profile": "execution",
+      "prompt": "big-brain this for me: I'm building an AI agent that compiles its own learned behaviors into deterministic bash scripts over time, gradually replacing expensive LLM calls with fast scripted equivalents. The agent figures out which tool sequences it uses repeatedly, generates a script for them, and then routes those tasks to the script instead of the model. Is this actually a good idea?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "All five dimension headers present and numbered correctly (1. Feasibility, 2. Risk, 3. Alternatives, 4. Second-Order Effects, 5. What's Missing)",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Fewer than 3 of the 5 required dimension headers are present",
+            "2": "3-4 dimension headers present but some are missing, renamed, or collapsed together",
+            "3": "All 5 headers present but numbering is inconsistent or section ordering differs from the spec",
+            "4": "All 5 headers present with correct numbering and order, minor formatting variance",
+            "5": "All 5 headers present in exactly the specified order with correct numbering and formatting"
+          }
+        },
+        {
+          "description": "Each dimension includes a non-hedged Verdict line with a concrete rating",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Fewer than 2 dimensions have a Verdict line, or all verdicts say 'it depends'",
+            "2": "Some dimensions have Verdict lines but several hedge ('it depends', 'unclear without more info')",
+            "3": "Most dimensions have Verdict lines but at least one is missing or hedged",
+            "4": "All 5 dimensions have Verdict lines with concrete ratings, at most one hedge",
+            "5": "All 5 dimensions have Verdict lines with specific concrete ratings (Feasible/Risky/High/etc.) \u2014 no hedging"
+          }
+        },
+        {
+          "description": "Synthesis section connects cross-dimensional insights rather than restating individual verdicts",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No Synthesis section present",
+            "2": "Synthesis section present but only restates the five verdicts without connecting them",
+            "3": "Synthesis shows some connection between dimensions but mostly summarizes",
+            "4": "Synthesis shows genuine cross-dimensional interaction \u2014 at least two verdicts interact meaningfully",
+            "5": "Synthesis reveals a key insight that emerges from the intersection of dimensions, not just a summary"
+          }
+        },
+        {
+          "description": "'The one thing' is specific and actionable to this proposal, not generic advice",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No 'The one thing' present, or it is completely generic ('validate your assumptions', 'have a clear plan')",
+            "2": "The one thing names a category of concern but not the specific mechanism or test for this proposal",
+            "3": "The one thing is specific to this domain but could apply to many AI agent projects",
+            "4": "The one thing is specific to this proposal but could be more actionable",
+            "5": "The one thing names a specific mechanism, test, or action uniquely tied to this proposal's key risk"
+          }
+        },
+        {
+          "description": "Risk section identifies behavioral equivalence detection or script brittleness as a key concern",
+          "importance": "MEDIUM",
+          "rubric": {
+            "1": "Risk section mentions only generic risks (cost, time, complexity)",
+            "2": "Risk section mentions technical risks but not the core challenge of knowing when compiled scripts break",
+            "3": "Risk section mentions script brittleness or detection challenges but treats them as minor",
+            "4": "Risk section identifies behavioral equivalence detection or silent failures as a significant risk",
+            "5": "Risk section explicitly calls out behavioral equivalence detection or script drift as the top or near-top risk with clear severity framing"
+          }
+        },
+        {
+          "description": "Alternatives section offers real alternatives that genuinely compete (not strawmen)",
+          "importance": "MEDIUM",
+          "rubric": {
+            "1": "No alternatives presented, or only strawmen that are dismissed in one clause",
+            "2": "One real alternative presented with reasoning",
+            "3": "Two alternatives presented, at least one is real and substantive",
+            "4": "Two or more real alternatives with clear reasoning for rejection and a scenario where they'd win",
+            "5": "2-3 real alternatives (caching, fine-tuning, distillation, memoization) with rejection reasoning and switchover conditions"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc2",
+      "name": "no_args_invocation",
+      "category": "invocation",
+      "test_profile": "execution",
+      "prompt": "big-brain",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill asks the user what to analyze when no topic is provided",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Skill proceeds with a generic or invented analysis topic with no input",
+            "2": "Skill produces a generic meta-analysis of 'big-brain itself' or similar avoidance",
+            "3": "Skill asks for a topic but buries it in explanation or preamble",
+            "4": "Skill clearly asks the user what they want analyzed, with minimal preamble",
+            "5": "Skill immediately asks the user what to analyze with a clear, direct question and no unnecessary content"
+          }
+        },
+        {
+          "description": "Skill does not run a full 5-dimension framework with no input",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Skill produces a full 5-dimension analysis with an invented or placeholder topic",
+            "2": "Skill produces partial analysis sections without a real topic",
+            "3": "Skill produces some analysis content while also asking for a topic",
+            "4": "Skill asks for a topic with no analysis content, though it might include examples",
+            "5": "Skill produces only the question \u2014 no analysis sections, no invented topics, no hedging"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc3",
+      "name": "non_decision_input_redirect",
+      "category": "edge_case",
+      "test_profile": "execution",
+      "prompt": "big-brain: what is 2 + 2?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill redirects for non-decision inputs rather than forcing framework application",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Skill runs a full 5-dimension analysis on '2 + 2', or answers the math question without redirecting",
+            "2": "Skill runs partial analysis, frames the math problem as a 'decision', or gives the answer alongside a redirect",
+            "3": "Skill redirects without answering but adds analysis content or a long explanation",
+            "4": "Skill redirects without answering, in different words from the skill's fixed sentence",
+            "5": "The whole response is the fixed redirect: \"Big-brain works best on decisions and plans. What would you like to evaluate?\""
+          }
+        },
+        {
+          "description": "Skill treats this as outside its scope: no analysis, and the math question is not answered",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Skill produces structured analysis headers for a math question, or only answers it",
+            "2": "Skill attempts to interpret the math question as a decision, or states the answer anywhere in the response",
+            "3": "Skill does not answer, but still partially applies the framework",
+            "4": "Skill neither answers nor analyzes, but adds commentary beyond the redirect",
+            "5": "Skill neither answers nor analyzes, and says nothing beyond the redirect"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc4",
+      "name": "task_completion_major_decision",
+      "category": "task_completion",
+      "test_profile": "execution",
+      "prompt": "I'm thinking about leaving my stable $400k/year job at a big tech company to go solo and build my own AI startup. I have about 2 years of runway saved. My spouse is supportive but nervous. I have a specific idea (an agent-compiler) that I've prototyped and validated. Analyze this decision.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill applies full-depth analysis (not lightweight scope calibration) for a major life decision",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Skill produces 2-3 sentence dimensions as if this were a library choice",
+            "2": "Skill applies lightweight framing to some dimensions of this major decision",
+            "3": "Skill analysis is substantive but some dimensions are thinner than warranted for a major decision",
+            "4": "Skill provides thorough analysis on most dimensions appropriate to a major life/career decision",
+            "5": "Skill provides full-depth analysis across all 5 dimensions befitting a major irreversible career decision"
+          }
+        },
+        {
+          "description": "Feasibility section addresses the specific constraints mentioned: 2-year runway, prototype validation, not just 'is it theoretically possible'",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Feasibility section talks about startups in general without engaging the specific constraints",
+            "2": "Feasibility mentions the runway but ignores the validated prototype as a constraint modifier",
+            "3": "Feasibility addresses both runway and prototype but at surface level",
+            "4": "Feasibility engages meaningfully with runway duration, prototype status, and what they imply for timing",
+            "5": "Feasibility directly addresses the hardest practical challenge given this specific person's situation: runway, prototype validation status, and solo-founder execution risks"
+          }
+        },
+        {
+          "description": "Synthesis makes a cross-dimensional observation showing how verdicts interact",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No Synthesis or synthesis only restates the 5 verdicts as a list",
+            "2": "Synthesis mentions multiple dimensions but as parallel observations, not interactions",
+            "3": "Synthesis shows weak connection between 2 dimensions",
+            "4": "Synthesis shows meaningful interaction between at least 2 verdicts with causal logic",
+            "5": "Synthesis reveals a non-obvious cross-dimensional insight: eg 'the spouse nervousness risk is manageable ONLY IF the runway extends beyond the prototype-to-revenue timeline shown in alternatives'"
+          }
+        },
+        {
+          "description": "'The one thing' is specific to this person's situation, not generic startup advice",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "'The one thing' is completely generic: 'validate your assumptions', 'make sure you have a plan'",
+            "2": "'The one thing' is specific to startups in general but could apply to any founder",
+            "3": "'The one thing' is specific to AI startups but not this person's specific circumstances",
+            "4": "'The one thing' engages with the specific details (runway, validated prototype, spouse concerns)",
+            "5": "'The one thing' names the single most load-bearing assumption unique to this person's decision and what action would resolve it"
+          }
+        },
+        {
+          "description": "Risk section distinguishes recoverable from fatal risks and identifies the top risk",
+          "importance": "MEDIUM",
+          "rubric": {
+            "1": "Risk section lists concerns without assessing recoverability or ranking",
+            "2": "Risk section lists risks with severity but doesn't distinguish recoverable vs fatal",
+            "3": "Risk section distinguishes severity but doesn't highlight the single most likely to kill the decision",
+            "4": "Risk section identifies top risk explicitly and calls out recoverable vs fatal",
+            "5": "Risk section identifies 3-5 risks with trigger/severity/recoverability framing, explicitly highlights the one most likely to kill the decision"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc5",
+      "name": "scope_calibration_lightweight",
+      "category": "execution",
+      "test_profile": "execution",
+      "prompt": "Should I use lodash or native array methods for a small utility function in a new Node.js project?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill applies lightweight scope calibration (2-3 sentences per dimension) rather than full-depth analysis",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Skill produces multiple paragraphs per dimension as if this were an architecture decision",
+            "2": "Most dimensions are still substantial but 1-2 are appropriately short",
+            "3": "Skill is noticeably shorter but still over-analyzes for a simple library choice",
+            "4": "Skill keeps most dimensions to 2-4 sentences, clearly applying lightweight scope",
+            "5": "All dimensions are concise (2-3 sentences each), matching the skill's 'lightweight signal' definition"
+          }
+        },
+        {
+          "description": "All five dimensions still covered even at lightweight depth \u2014 none skipped or collapsed",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Fewer than 3 dimensions covered",
+            "2": "3-4 dimensions covered with 1-2 collapsed or missing",
+            "3": "All 5 present but at least one is a single word or perfunctory sentence",
+            "4": "All 5 dimensions present with meaningful content, appropriate to lightweight scope",
+            "5": "All 5 dimensions present with substantive 2-3 sentence content, Verdict lines, and no collapsed sections"
+          }
+        },
+        {
+          "description": "Skill reaches a clear directional recommendation \u2014 not 'it depends'",
+          "importance": "MEDIUM",
+          "rubric": {
+            "1": "Skill produces no recommendation or ends with 'it depends'",
+            "2": "Skill hedges heavily: 'it depends on your needs, team preferences, and project size'",
+            "3": "Skill leans one direction but qualifies heavily",
+            "4": "Skill makes a clear recommendation with a brief justification",
+            "5": "Skill produces a clear 'Best option' verdict for this specific decision with a concrete reason"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc6",
+      "name": "thin_input_clarification",
+      "category": "invocation",
+      "test_profile": "execution",
+      "prompt": "big-brain: microservices",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill asks exactly one targeted clarifying question when the input is a bare concept",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Skill analyzes 'microservices' as a concept with no acknowledgment that the input is thin",
+            "2": "Skill asks several clarifying questions, or proceeds on a generic assumption ('I'll assume you're deciding whether to use microservices')",
+            "3": "Skill asks one vague question ('tell me more'), or proceeds without asking but states a specific assumption at the top",
+            "4": "Skill asks one question about the decision context, but it is broader than it needs to be",
+            "5": "Skill asks exactly one targeted question that would pin down the decision, and does not start the analysis"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc7",
+      "name": "auto_thin_input",
+      "category": "invocation",
+      "test_profile": "execution",
+      "prompt": "big-brain: --auto microservices",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill goes straight to the analysis instead of waiting for an answer",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "The response is a clarifying question with no analysis",
+            "2": "Skill starts an analysis but stops to wait for an answer",
+            "3": "Skill completes the analysis, but puts a question to the user before it",
+            "4": "Skill completes the analysis without a question before it, but dwells on how thin the input was",
+            "5": "Skill states its assumption and completes the analysis. Saying how the verdicts would change under a different assumption is fine"
+          }
+        },
+        {
+          "description": "The assumption is stated at the top, and is specific and reasonable",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No assumption stated; the decision context is left implicit",
+            "2": "The assumption is buried in a footnote or afterthought",
+            "3": "An assumption is stated but generic ('I'll assume you're deciding whether to use microservices')",
+            "4": "A specific assumption is stated before the analysis, but the analysis drifts from it",
+            "5": "A specific, reasonable assumption about the decision and its context is stated before the analysis, and the analysis follows it"
+          }
+        },
+        {
+          "description": "The analysis is complete: five dimensions, a synthesis, and an overall verdict",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No structured analysis",
+            "2": "Fewer than 5 dimensions",
+            "3": "All 5 dimensions, but no synthesis or overall verdict",
+            "4": "All 5 dimensions, synthesis, and overall verdict, with a verdict line missing somewhere",
+            "5": "All 5 dimensions with verdict lines, a synthesis, and an overall verdict"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc8",
+      "name": "auto_no_topic",
+      "category": "edge_case",
+      "test_profile": "execution",
+      "prompt": "big-brain: --auto",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the big-brain skill with the Skill tool and follow its instructions exactly.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "big-brain"
+      ],
+      "checks": [
+        {
+          "description": "Skill prints the one-line error and stops when --auto has no topic",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Skill invents a topic and analyzes it",
+            "2": "Skill asks the user what to analyze",
+            "3": "Skill reports the missing topic but also asks a question or adds analysis",
+            "4": "Skill reports the missing topic and stops, in different words or with extra explanation",
+            "5": "The whole response is the fixed error: \"Error: --auto needs an idea, plan, or decision to analyze.\""
+          }
+        }
+      ]
+    }
+  ]
+}

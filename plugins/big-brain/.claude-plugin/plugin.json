@@ -1,0 +1,15 @@
+{
+  "name": "big-brain",
+  "description": "Structured five-dimension analysis of an idea, plan, proposal, or decision. Commits to a verdict per dimension, then an overall verdict and the one thing to resolve first.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "analysis",
+    "decision-making",
+    "planning",
+    "risk",
+    "review"
+  ]
+}

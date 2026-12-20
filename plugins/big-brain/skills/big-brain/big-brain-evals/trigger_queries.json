@@ -1,0 +1,27 @@
+{
+  "should_trigger": [
+    "Is this actually a good idea? We want to replace our entire test suite with an AI that generates tests on the fly.",
+    "Analyze my plan to rewrite our auth layer from JWTs to session tokens",
+    "Stress-test my architecture decision: switching to a microservices backend",
+    "What are the risks of this approach to database caching?",
+    "Poke holes in this design: event-sourced database for a financial ledger",
+    "I'm thinking about leaving my job to start a company. Help me think through this decision.",
+    "Help me evaluate whether to use PostgreSQL or MongoDB for this new project",
+    "What am I missing about this proposal to build a custom ORM?",
+    "Review my plan to deprecate our legacy API over 6 months",
+    "Think harder about this: should we build or buy an auth solution?"
+  ],
+  "should_not_trigger": [
+    "What is 2 + 2?",
+    "Summarize this article about microservices for me",
+    "Who invented the internet?",
+    "Write me a blog post about AI agents",
+    "Fix the bug on line 42 of my authentication code",
+    "Help me improve and evaluate the big-brain skill",
+    "What is the capital of France?",
+    "Create a new skill for summarizing long documents",
+    "Run an eval on my recap skill to see how it performs",
+    "Write a unit test for my login function",
+    "Analyze this stack trace, what am I missing?"
+  ]
+}
