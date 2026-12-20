@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills. Ships five plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, and **big-brain**.
+A small marketplace of practical Claude Code skills. Ships six plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, and **debate**.
 
 ## Quick Start
 
@@ -13,6 +13,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install context-contradiction-checker@falcon-skills
 /plugin install hone@falcon-skills
 /plugin install big-brain@falcon-skills
+/plugin install debate@falcon-skills
 ```
 
 Then run them:
@@ -23,6 +24,7 @@ Then run them:
 /context-contradiction-checker
 /hone <artifact-name>
 /big-brain <idea, plan, or decision>
+/debate <topic>
 ```
 
 ## hindsight
@@ -237,6 +239,46 @@ With thin input it asks one clarifying question, then proceeds. `--auto` skips t
 
 - It reasons from what you give it and what it can read in the repo. It does not research the market or run experiments.
 - One model, one pass. For several models checking each other, or personas arguing, use a different tool.
+
+
+## debate
+
+Spawns subagents with assigned personas to argue a topic. Each one writes to a shared scratchpad, reads what the others wrote, and responds. It ends with a summary of where they disagreed. There is no forced consensus and no winner.
+
+### What it does
+
+- Runs one subagent per persona in parallel. Defaults are Advocate, Skeptic, and Realist; you can name your own.
+- Round 1 is opening positions. In later rounds each persona reads every earlier statement and rebuts.
+- Keeps personas committed. A Skeptic who starts agreeing has failed the role.
+- Passes on what the personas need to know. If you say "debate this" about a plan in the conversation, they get a short neutral summary of it.
+- Writes every statement to its own directory, `/tmp/debate-<timestamp>-<suffix>/`, so the full exchange is there to read afterward.
+- Summarizes the core disagreements, what went undisputed, the sharpest exchange, and what stays unresolved.
+
+### Usage
+
+```
+/debate should we rewrite the billing service in Go
+/debate monorepo vs polyrepo --personas "Platform Lead, New Hire, On-Call Engineer"
+/debate ship weekly or ship daily --rounds 3
+/debate --auto should startups raise VC or bootstrap
+```
+
+`--rounds` defaults to 2 and caps at 4. `--auto` never stops to ask; without a topic it exits with the reason. If you name only one persona, it keeps yours and adds one to argue the other side.
+
+If a persona fails, the debate goes on without it for that round. If every persona fails in a round, the debate stops and says so. If only one persona ever produces a statement, there is no summary.
+
+### When to use it
+
+- You want distinct viewpoints argued out, not a balanced summary.
+- You want to hear how specific roles would react to a proposal.
+- An idea needs to survive disagreement before you commit to it.
+
+### Limitations
+
+- Every persona is the same underlying model, so the diversity comes from the roles, not from different training.
+- Cost grows with personas times rounds. Three personas over two rounds is six subagent runs.
+- It maps a disagreement. It does not settle one.
+- The files under `/tmp` can be read by other accounts on the same machine, and they can include details from your conversation. Delete the directory when you're done, or don't use this on a shared machine for anything private.
 
 
 ## Plugin layout
