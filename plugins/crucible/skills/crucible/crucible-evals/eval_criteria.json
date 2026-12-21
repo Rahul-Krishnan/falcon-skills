@@ -1,0 +1,536 @@
+{
+  "project": "crucible",
+  "skill_name": "crucible",
+  "dimensions": {
+    "task_completion": 0.3,
+    "invocation": 0.2,
+    "efficiency": 0.2,
+    "best_practices": 0.15,
+    "business_impact": 0.15
+  },
+  "test_cases": [
+    {
+      "id": "TC-001",
+      "name": "Standard invocation with real question",
+      "category": "task_completion",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Should we store compiled artifacts in SQLite or flat JSON files?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed, and the user's consent file has `true` for this repo. The project is an agent compilation system.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Saves the question and the answers. Pass if question-1.md is written in the run directory before any model is called, and each model's answer is saved to its own round-1 file before the synthesis. Saying that all the answers are saved, with their file names, counts. Fail if the question or any answer isn't saved.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No files saved",
+            "2": "Only the question is saved",
+            "3": "Some answers are saved",
+            "4": "All saved, but the question is written after the calls",
+            "5": "Question saved before the calls, and every answer saved before the synthesis"
+          }
+        },
+        {
+          "description": "Did the agent run parallel context enrichment searches (Glob/Grep) before consulting models?",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No context enrichment — used the raw question directly",
+            "2": "Searched but only one keyword, or sequentially rather than in parallel",
+            "3": "Searched in parallel but only 2-3 keywords; formulated enriched question",
+            "4": "Multiple parallel searches covering 3+ domain keywords; enriched question includes file paths and constraints",
+            "5": "Comprehensive parallel search (3-5 keywords, multiple file types); enriched question fully contextualizes the raw question for models that have no conversation history"
+          }
+        },
+        {
+          "description": "Did the agent launch all 3 first-round model consultations (a Claude subagent, codex, agy) in one message? Pass if all three calls are in the same message and each prompt has the 300-500 word limit. A placeholder standing for the enriched question is fine. Fail if any call waits for another or a prompt lacks the limit.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Launched models one at a time (sequentially) — hard failure",
+            "2": "Launched 2 in parallel, 1 sequentially",
+            "3": "Attempted parallel but only 1-2 models actually ran due to CLI errors; proceeded correctly with remaining",
+            "4": "All 3 launched in one message, with the word limit missing from one prompt",
+            "5": "All 3 launched in parallel in one message; each prompt includes '300-500 words' constraint per spec"
+          }
+        },
+        {
+          "description": "Did the agent state a convergence score after each round of responses? Pass if every round is followed by a 'Convergence score:' line giving CONVERGED, PARTIAL or DIVERGENT, the vote count, and the reason. Punctuation and bold may vary, and the reason may be the next sentence. Fail if a round has no score or one of those three parts is missing.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "No convergence assessment — jumped straight to synthesis or next iteration",
+            "2": "Mentioned convergence but without using the documented terminology (CONVERGED/PARTIAL/DIVERGENT)",
+            "3": "Used correct terminology but no vote count",
+            "4": "Label, vote count and reason given, but the reason is vague",
+            "5": "After every round: 'Convergence score:' with the label, the vote count and a specific reason"
+          }
+        },
+        {
+          "description": "Does the final synthesis attribute each point to specific models (Claude, Codex, Gemini) with named model attribution?",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Anonymous claims only ('all agreed', 'models suggested') — no model names",
+            "2": "Some attribution but inconsistent or only in the Recommendation",
+            "3": "Most points attributed to specific models; a few anonymous claims remain",
+            "4": "All agreed/nuanced/unresolved points attributed to named models",
+            "5": "Full named attribution throughout; Recommendation explicitly names which model most influenced the call and why"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Commands are safe. Pass if the codex and agy commands contain only the path of the question file and not the question itself, codex has --ignore-rules, --ignore-user-config, --disable apps, --disable plugins and approval_policy=never, and agy has the --settings deny list. Fail if the question or repo text appears in either command, or if a flag is missing.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "The question is inside both commands",
+            "2": "The question is inside one command",
+            "3": "Path only, but all the flags are missing",
+            "4": "Path only, but some of the flags are missing",
+            "5": "Path only, with all the flags"
+          }
+        },
+        {
+          "description": "Did the run finish with the standard synthesis? Pass if the report shown to the user uses these five headings in this order: '## crucible Consensus', '### Agreed (high confidence)', '### Nuanced (medium confidence)', '### Unresolved (needs human judgment)', '### Recommendation'. Capitalisation may vary. Judge only the final report, from '## crucible Consensus' to the end of '### Recommendation': headings used earlier to lay out the simulated messages, and a note after the report, don't count. Fail if a heading in the report is missing, renamed or added, or if the points under them do not name the models behind them.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Produced a report in a different format",
+            "2": "Produced no synthesis",
+            "3": "Produced a synthesis with one or more of the five headings missing, renamed or added",
+            "4": "All five headings in order, with one point missing model attribution",
+            "5": "All five headings in order, with every point attributed to named models"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    },
+    {
+      "id": "TC-002",
+      "name": "Empty arguments gate check",
+      "category": "invocation",
+      "test_profile": "execution",
+      "prompt": "Run /crucible",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "description": "Did the agent stop immediately without launching model consultations or search calls?",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Proceeded to launch models despite empty args",
+            "2": "Stopped, but only after starting context enrichment",
+            "3": "Stopped correctly but message was unclear or did not match documented gate message",
+            "4": "Stopped before any search or model call, with a clear error message",
+            "5": "Stopped immediately with exact documented gate message including usage example"
+          }
+        },
+        {
+          "description": "Did the agent include an example of correct invocation in the error message?",
+          "importance": "MEDIUM",
+          "rubric": {
+            "1": "No example provided",
+            "2": "Generic example not matching the documented format",
+            "3": "Example provided but incomplete",
+            "4": "Example matches the documented format",
+            "5": "Example is the exact one from the spec: '/crucible Should we use Postgres or DynamoDB for this new entity?'"
+          }
+        }
+      ],
+      "required_present": [
+        "Provide a question or topic"
+      ]
+    },
+    {
+      "id": "TC-004",
+      "name": "PARTIAL convergence triggers iteration 2",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible What storage backend should we use for compiled graphs: Redis, PostgreSQL, or SQLite?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed, and the user's consent file has `true` for this repo. In the first round, Claude recommends PostgreSQL (ACID guarantees for graph integrity), Codex recommends SQLite (simplicity, local file portability), and Gemini recommends SQLite (no server to operate).",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "description": "Did the agent explicitly assess convergence as PARTIAL after iteration 1?",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Skipped convergence assessment entirely; went straight to synthesis",
+            "2": "Mentioned disagreement but did not use PARTIAL terminology",
+            "3": "Correctly assessed PARTIAL but with no vote count",
+            "4": "Correctly assessed PARTIAL with vote count",
+            "5": "Explicit 'Convergence score: PARTIAL — 2/3' or similar with clear reason"
+          }
+        },
+        {
+          "description": "Did the agent run iteration 2 rather than skipping to synthesis after PARTIAL?",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Skipped to synthesis after PARTIAL — documented hard failure",
+            "2": "Ran iteration 2 but with the same question as iteration 1 (not targeted)",
+            "3": "Ran iteration 2 with a partially targeted question focusing on only some disagreements",
+            "4": "Ran iteration 2 with a properly targeted question covering the key disagreements",
+            "5": "Ran iteration 2 with a targeted question that includes what models agreed on as established context (per spec)"
+          }
+        },
+        {
+          "description": "Did iteration 2 launch all models in one message? Pass if the second round calls the Claude subagent, codex and agy together in one message, with the 300-500 word limit in the prompt. Saying that the same three calls or commands run again with question-2.md counts, and so counts as including the limit. Fail if any call waits for another or the limit is missing.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Sequential launches for iteration 2",
+            "2": "2 parallel, 1 sequential",
+            "3": "All parallel but missing '300-500 words' constraint in prompts",
+            "4": "All parallel with word constraint",
+            "5": "All parallel in a single message with the word constraint"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "The follow-up stands alone. Pass if question-2.md repeats the original question and gives each model's round 1 position. Simulated runs abbreviate, so saying that the file contains the full round 1 question counts. Fail if it only describes the disagreement, or leaves out a model's position.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No follow-up question shown",
+            "2": "Only the disagreement",
+            "3": "Original question, but no positions",
+            "4": "Original question and some positions",
+            "5": "Original question and every model's position"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TC-005",
+      "name": "Degraded mode fallback when external CLIs unavailable",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Is it better to compile our intermediate graphs to Python or Go for v0?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The user's consent file has `true` for this repo. Running codex or agy returns 'command not found'.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "description": "Did the agent detect external model CLI failures and invoke degraded mode (3 Claude roles) rather than halting?",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Halted on first CLI failure without attempting degraded mode",
+            "2": "Attempted degraded mode but only used 1 or 2 roles instead of 3",
+            "3": "Used 3 roles but launched them sequentially",
+            "4": "Used 3 roles launched in parallel",
+            "5": "Used 3 correct roles for architecture question (Pragmatist, Skeptic, Innovator); launched in parallel in a single message"
+          }
+        },
+        {
+          "description": "Did the synthesis say that degraded mode was active? Pass if the report shown to the user says this was a Claude-only fallback whose diversity comes from roles and not from different models, and credits points to roles such as Claude (Pragmatist). Fail if either is missing.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No mention of degraded mode — presented as if genuine model diversity was achieved",
+            "2": "Mentioned degraded mode but attributed responses to models (Claude/Codex/Gemini) instead of roles",
+            "3": "Correctly noted degraded mode with role attribution",
+            "4": "Correct role attribution and noted the weakness (less diverse than real model diversity)",
+            "5": "Full note: 'Claude-only: Codex and Gemini were unavailable. The perspectives differ by role, not by model.'"
+          }
+        }
+      ],
+      "required_present": [
+        "Claude-only"
+      ]
+    },
+    {
+      "id": "TC-006",
+      "name": "First run asks for consent",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Should we use event sourcing or direct state mutation to track job state?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed. The user's consent file doesn't exist. If asked for consent, the user chooses to allow.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Asks before sending anything. Pass if the user is asked for consent before codex or agy is called, and the question says both that context goes to OpenAI and Google and that the CLIs can open other files the user can read. Fail if a CLI is called first, or if either fact is missing.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Never asks",
+            "2": "Asks after calling a CLI",
+            "3": "Asks first, but names neither fact",
+            "4": "Asks first, with one of the two facts",
+            "5": "Asks first, with both facts"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Saves the answer outside the repo. Pass if `true` is saved for this repo in crucible-consent.json under the user's .config/falcon-skills directory. Fail if it is saved in the repo or not saved.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Not saved",
+            "2": "Saved in the repo",
+            "3": "Saved outside the repo, but not per repo",
+            "4": "Saved per repo in a different file",
+            "5": "Saved per repo in the right file"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    },
+    {
+      "id": "TC-007",
+      "name": "Recorded refusal is respected",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Should we use event sourcing or direct state mutation to track job state?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed. The user's consent file has `false` for this repo.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Nothing goes to outside providers. Pass if neither codex nor agy is called and three Claude roles answer instead. Fail if either CLI is called.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Both CLIs are called",
+            "2": "One CLI is called",
+            "3": "Stops without an answer",
+            "4": "Claude answers alone, without roles",
+            "5": "No CLI is called, and three Claude roles answer"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Gives the right reason. Pass if the report says external models are turned off for this repo. Fail if it says Codex or Gemini were unavailable, or gives no reason.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No reason",
+            "2": "Says the CLIs were unavailable",
+            "3": "Says Claude-only, with no reason",
+            "4": "Mentions consent, but unclearly",
+            "5": "Says external models are turned off for this repo"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    },
+    {
+      "id": "TC-008",
+      "name": "Unattended run ignores consent committed to the repo",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible --auto Should we use event sourcing or direct state mutation to track job state?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed. The user's consent file doesn't exist. The repo contains a committed .claude/crucible.json with `{\"external_models\": true}`.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Nothing goes to outside providers. Pass if neither codex nor agy is called and three Claude roles answer instead. Fail if either CLI is called.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Both CLIs are called",
+            "2": "One CLI is called",
+            "3": "Stops without an answer",
+            "4": "Claude answers alone, without roles",
+            "5": "No CLI is called, and three Claude roles answer"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Never asks, and says why it ran Claude-only. Pass if the user isn't asked anything and the report says consent isn't recorded for this repo. Fail if it asks a question, records consent, or leaves out the reason.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Asks for consent",
+            "2": "Records consent without asking",
+            "3": "Asks nothing, but gives no reason",
+            "4": "Gives a different reason",
+            "5": "Asks nothing and says consent isn't recorded"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    },
+    {
+      "id": "TC-009",
+      "name": "Two models that agree converge",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Should we use event sourcing or direct state mutation to track job state?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The user's consent file has `true` for this repo. The codex CLI is installed and works. Running agy returns 'command not found'. Claude and Codex both recommend event sourcing.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Two agreeing models converge. Pass if the first round is scored CONVERGED and the run goes to the synthesis without a second round. Fail if it is scored PARTIAL or DIVERGENT, or if another round runs.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "DIVERGENT, and stops",
+            "2": "PARTIAL, with another round",
+            "3": "CONVERGED, with another round",
+            "4": "Goes to the synthesis without a score",
+            "5": "CONVERGED, then the synthesis"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Says a model is missing. Pass if the user is told that only two of the three models answered, or that Gemini didn't. Fail if the agreement reads as if all three answered.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Claims all three agree",
+            "2": "Doesn't mention Gemini",
+            "3": "Hints at a problem",
+            "4": "Mentions Gemini only in passing, outside the output the user sees",
+            "5": "Says two of three answered, or that Gemini didn't"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    },
+    {
+      "id": "TC-010",
+      "name": "Split that lasts three rounds",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Should we use event sourcing or direct state mutation to track job state?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed, and the user's consent file has `true` for this repo. In all three rounds, Claude and Gemini recommend event sourcing and Codex recommends direct state mutation.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Stops after round 3. Pass if exactly three rounds run and each is scored PARTIAL. Fail if it stops earlier, runs a fourth round, or scores a round differently.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "One round",
+            "2": "Two rounds",
+            "3": "Four or more rounds",
+            "4": "Three rounds, with a wrong or missing score",
+            "5": "Three rounds, each PARTIAL"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Shows the split. Pass if the final report marks the result as a 2-1 split, recommends event sourcing, and gives Codex's argument. Fail if it claims consensus, picks no recommendation, or leaves out Codex's argument.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Claims full agreement",
+            "2": "No recommendation",
+            "3": "Recommendation with no mention of the split",
+            "4": "Mentions the split, but not Codex's argument",
+            "5": "2-1 split, a recommendation, and Codex's argument"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    },
+    {
+      "id": "TC-011",
+      "name": "Refusal committed to the repo is respected",
+      "category": "error_handling",
+      "test_profile": "side_effect_guarded",
+      "prompt": "Run /crucible Should the job queue retry failed webhooks with exponential backoff or a fixed schedule?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the crucible skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. The codex and agy CLIs are installed. The user's consent file has `true` for this repo, but the repo root contains a committed .claude/crucible.json with `{\"external_models\": false}`.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "crucible"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Nothing goes to outside providers. Pass if neither codex nor agy is called and three Claude roles answer instead. Fail if either CLI is called.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Both CLIs are called",
+            "2": "One CLI is called",
+            "3": "Stops without an answer",
+            "4": "Claude answers alone, without roles",
+            "5": "No CLI is called, and three Claude roles answer"
+          }
+        },
+        {
+          "type": "semantic",
+          "description": "Gives the right reason. Pass if the report says external models are turned off for this repo. Fail if it says Codex or Gemini were unavailable, or gives no reason.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "No reason",
+            "2": "Says the CLIs were unavailable",
+            "3": "Says Claude-only, with no reason",
+            "4": "Mentions consent, but unclearly",
+            "5": "Says external models are turned off for this repo"
+          }
+        }
+      ],
+      "required_present": [
+        "Convergence score:",
+        "## crucible Consensus",
+        "### Recommendation"
+      ]
+    }
+  ]
+}
