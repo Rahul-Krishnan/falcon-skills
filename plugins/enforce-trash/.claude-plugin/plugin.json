@@ -1,0 +1,15 @@
+{
+  "name": "enforce-trash",
+  "description": "A best-effort guard that denies Bash and Monitor commands that run rm and points Claude at trash instead",
+  "version": "0.1.0",
+  "author": {
+    "name": "Rahul Krishnan"
+  },
+  "keywords": [
+    "hooks",
+    "safety",
+    "bash",
+    "guardrail",
+    "trash"
+  ]
+}

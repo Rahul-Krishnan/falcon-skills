@@ -15,13 +15,19 @@ jobs:
         run: python3 scripts/test_validate_structure.py
       - name: Validate plugin structure
         run: python3 scripts/validate_structure.py
+      # Node 24 runs TypeScript files without a build step.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       # Hook plugins keep their tests beside the code. Function-hook modules (*.test.ts)
-      # need the Claude Code CLI, so those run locally with `claude plugin test`.
+      # need the Claude Code CLI, so those run locally with `claude plugin test`. The
+      # parts that don't use the hook API are tested here through test_*.mjs.
       - name: Run hook plugin tests
         run: |
           shopt -s nullglob
           for t in plugins/*/hooks/test_*.sh; do echo "== $t"; bash "$t"; done
           for t in plugins/*/hooks/test_*.py; do echo "== $t"; python3 "$t"; done
+          for t in plugins/*/hooks/test_*.mjs; do echo "== $t"; node --test "$t"; done
       # The hone suites are unittest-based (stdlib-only, no pytest dependency),
       # so they run through unittest discover rather than a second runner.
       - name: Run hone script tests
