@@ -57,11 +57,6 @@
       "name": "wrap-up-nudge",
       "source": "./plugins/wrap-up-nudge",
       "description": "Tell Claude when you are working late, at most once an hour, so it can suggest a stopping point."
-    },
-    {
-      "name": "session-activity-monitor",
-      "source": "./plugins/session-activity-monitor",
-      "description": "Nudge Claude when a session starts going in circles: one file rewritten over and over, search cascades, subagent sprawl, or an oversized transcript."
     }
   ]
 }

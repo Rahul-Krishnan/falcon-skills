@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships eleven plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, **wrap-up-nudge**, and **session-activity-monitor**.
+A small marketplace of practical Claude Code skills and hooks. Ships ten plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, and **wrap-up-nudge**.
 
 ## Quick Start
 
@@ -18,7 +18,6 @@ Add the marketplace, then install the plugin you want:
 /plugin install enforce-trash@falcon-skills
 /plugin install time-tick@falcon-skills
 /plugin install wrap-up-nudge@falcon-skills
-/plugin install session-activity-monitor@falcon-skills
 ```
 
 Then run them:
@@ -410,35 +409,6 @@ Nothing to run. To move the window, set `WRAP_UP_START` and `WRAP_UP_END` to hou
 - It only adds context. Whether and how Claude brings it up depends on Claude and on your other instructions.
 - It knows the clock, not how long you have been working. A session that starts at 23:00 gets nudged on its first prompt.
 - It also fires on prompts you didn't type, such as loop iterations, scheduled tasks and background agents reporting back. An overnight run can be told you're working late while you're asleep, and that uses up the hour, so your next prompt may get no nudge.
-
-
-## session-activity-monitor
-
-Counts what Claude does in a session and nudges it when the counts say it is going in circles. The checks are code, because "don't thrash" written as a prompt rule is the kind of rule a model stops following deep into a long session.
-
-### What it does
-
-- **Write thrash**: the same file written 6 times, then 12. Claude is told to stop, read the file, and make one consolidated edit.
-- **Search cascade**: 20 Glob/Grep calls, then 40. Claude is told to batch its searches, then to hand exploration to a subagent.
-- **Subagent sprawl**: 10 subagents spawned. Claude is told to consolidate.
-- **Large session**: the transcript passes 6 MB, where compaction becomes likely. Claude is told to write down where things stand.
-- The main conversation and each subagent have their own write and search counts, so the nudge reaches whoever earned it. Subagents spawned are counted for the whole session, and the transcript nudge goes only to the main conversation.
-- Each nudge fires once per threshold, as context after the tool call. Nothing is blocked.
-
-### Usage
-
-Nothing to run. Thresholds are environment variables: `ACTIVITY_WRITES_WARN` (6), `ACTIVITY_WRITES_STOP` (12), `ACTIVITY_SEARCH_WARN` (20), `ACTIVITY_SEARCH_STOP` (40), `ACTIVITY_SUBAGENTS_WARN` (10), and `ACTIVITY_TRANSCRIPT_MB` (6). A value that isn't a number falls back to the default.
-
-### When to use it
-
-- You run long or unattended sessions and find them stuck rewriting one file or searching for something they already found.
-
-### Limitations
-
-- It counts calls, it does not judge them. Twelve edits to one file can be legitimate, so the nudge is advice, not a stop.
-- Only tool calls that succeed are counted. A failed edit changed nothing, but repeated failing searches go unnoticed.
-- Counts are kept in the temp directory and do not carry across sessions. If they can't be saved, there are no nudges.
-- Needs `python3` on the PATH.
 
 
 ## Plugin layout
