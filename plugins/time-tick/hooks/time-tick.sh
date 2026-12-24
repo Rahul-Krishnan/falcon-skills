@@ -38,6 +38,8 @@ case "$last" in ''|*[!0-9]*) last=0 ;; esac
 [ "$last" -gt "$now" ] && last=0  # the clock moved backwards
 
 [ $((now - last)) -lt "$interval" ] && exit 0
-echo "$now" > "$stamp" 2>/dev/null
+# Without a stamp there is no throttle, so stay silent if it can't be written.
+# Not echo: when its write fails, bash 3.2 prints the text to stdout later.
+{ date +%s > "$stamp"; } 2>/dev/null || exit 0
 emit PostToolBatch
 exit 0

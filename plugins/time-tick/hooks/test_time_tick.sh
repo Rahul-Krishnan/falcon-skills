@@ -60,6 +60,13 @@ echo "$(($(date +%s) + 3600))" > "$WORK/claude-time-tick-abc-123"
 out=$(printf '%s' "$payload" | bash "$HOOK" tool)
 check "a stamp from the future is treated as never having fired" is_json_for PostToolBatch "$out"
 
+out=$(printf '%s' "$payload" | TMPDIR=/nonexistent bash "$HOOK" tool 2>&1)
+check "tool mode is silent when the stamp can't be opened" is_empty "$out"
+
+# A zero file-size limit lets the stamp open but not be written, like a full disk.
+out=$(printf '%s' "$payload" | (ulimit -f 0; trap '' XFSZ; TMPDIR="$(mktemp -d)" bash "$HOOK" tool 2>&1))
+check "tool mode is silent when the stamp can't be written" is_empty "$out"
+
 out=$(printf 'not json' | bash "$HOOK" tool); status=$?
 check "a payload without a session id still exits 0" [ "$status" -eq 0 ]
 
