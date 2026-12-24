@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships eight plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, and **enforce-trash**.
+A small marketplace of practical Claude Code skills and hooks. Ships nine plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, and **time-tick**.
 
 ## Quick Start
 
@@ -16,6 +16,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install debate@falcon-skills
 /plugin install crucible@falcon-skills
 /plugin install enforce-trash@falcon-skills
+/plugin install time-tick@falcon-skills
 ```
 
 Then run them:
@@ -356,6 +357,32 @@ For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bi
 - Deletes that don't use `rm` get through, such as `find -delete`, `git clean`, `rsync --delete`, `unlink`, and `python -c "os.remove(...)"`.
 - It covers the Bash and Monitor tools only.
 - It is a function-hook plugin (`hooks/register.ts`), so it needs a Claude Code build that loads hook modules. It was tested on Claude Code 2.1.356. Its tests run with `claude plugin test plugins/enforce-trash`. The detector's cases also run without Claude Code, on Node 24: `node --test plugins/enforce-trash/hooks/test_detect.mjs`.
+
+
+## time-tick
+
+Gives Claude a clock. The current time arrives with every prompt, and again every couple of minutes while a long turn of tool calls is running.
+
+### What it does
+
+- On each prompt, adds `Current time: Friday 2026-12-18 14:39 PST` to Claude's context.
+- During a turn, adds the same line after a batch of tool calls, whether or not they succeeded, at most once every two minutes. The main conversation and each subagent keep their own timer. Without this, Claude's sense of time is frozen at the moment you sent the prompt, however long the turn runs.
+- Stays out of the way: no output between ticks, and it always exits 0.
+
+### Usage
+
+Nothing to run. Set `TIME_TICK_INTERVAL` (whole seconds, default 120) to change how often the in-turn tick fires. Any other value falls back to 120.
+
+### When to use it
+
+- Claude tells you what time it is, how long something took, or what to do "this afternoon", and gets it wrong.
+- You run long unattended turns and want timestamps in what Claude writes down.
+
+### Limitations
+
+- It reports the machine's local time and zone. It does not know your calendar.
+- The in-turn tick fires only after tool calls, so a turn that is pure text generation gets no update.
+- The in-turn tick uses the `PostToolBatch` hook event, so it needs a Claude Code version that has it. It was tested on 2.1.358. Without that event, the time still arrives with every prompt.
 
 
 ## Plugin layout

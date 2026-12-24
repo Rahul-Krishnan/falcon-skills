@@ -47,6 +47,11 @@
       "name": "enforce-trash",
       "source": "./plugins/enforce-trash",
       "description": "A best-effort guard that denies Bash and Monitor commands that run rm and points Claude at trash instead, so accidental deletions stay recoverable."
+    },
+    {
+      "name": "time-tick",
+      "source": "./plugins/time-tick",
+      "description": "Give Claude a clock: the current time with every prompt, and every couple of minutes during a long turn."
     }
   ]
 }
