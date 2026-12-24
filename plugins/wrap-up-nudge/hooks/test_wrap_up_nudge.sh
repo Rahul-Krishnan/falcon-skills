@@ -55,7 +55,9 @@ check "another session has its own throttle" mentions "It is late" "$other"
 echo "$(($(date +%s) + 3600))" > "$shared/claude-wrap-up-nudge-abc-123"
 out=$(printf '%s' '{"session_id": "abc-123"}' | TMPDIR="$shared" WRAP_UP_HOUR=23 bash "$HOOK")
 check "a stamp from the future is treated as never having fired" mentions "It is late" "$out"
-check "silent when the stamp can't be written" is_empty "$(run 23 TMPDIR=/nonexistent 2>&1)"
+check "silent when the stamp can't be opened" is_empty "$(run 23 TMPDIR=/nonexistent 2>&1)"
+# A zero file-size limit lets the stamp open but not be written, like a full disk.
+check "silent when the stamp can't be written" is_empty "$(ulimit -f 0; trap '' XFSZ; run 23 2>&1)"
 
 echo
 [ "$failures" -eq 0 ] && echo "all passed" || echo "$failures failed"

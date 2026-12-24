@@ -1,7 +1,7 @@
 {
   "name": "wrap-up-nudge",
   "description": "Add a late-night note to context inside a configurable window, throttled to once an hour",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Rahul Krishnan"
   },
