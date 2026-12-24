@@ -52,6 +52,11 @@
       "name": "time-tick",
       "source": "./plugins/time-tick",
       "description": "Give Claude a clock: the current time with every prompt, and every couple of minutes during a long turn."
+    },
+    {
+      "name": "wrap-up-nudge",
+      "source": "./plugins/wrap-up-nudge",
+      "description": "Tell Claude when you are working late, at most once an hour, so it can suggest a stopping point."
     }
   ]
 }

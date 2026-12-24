@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships nine plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, and **time-tick**.
+A small marketplace of practical Claude Code skills and hooks. Ships ten plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, and **wrap-up-nudge**.
 
 ## Quick Start
 
@@ -17,6 +17,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install crucible@falcon-skills
 /plugin install enforce-trash@falcon-skills
 /plugin install time-tick@falcon-skills
+/plugin install wrap-up-nudge@falcon-skills
 ```
 
 Then run them:
@@ -383,6 +384,31 @@ Nothing to run. Set `TIME_TICK_INTERVAL` (whole seconds, default 120) to change 
 - It reports the machine's local time and zone. It does not know your calendar.
 - The in-turn tick fires only after tool calls, so a turn that is pure text generation gets no update.
 - The in-turn tick uses the `PostToolBatch` hook event, so it needs a Claude Code version that has it. It was tested on 2.1.358. Without that event, the time still arrives with every prompt.
+
+
+## wrap-up-nudge
+
+Tells Claude when you are working late, so it can mention a stopping point. It fires inside a late-night window, at most once an hour.
+
+### What it does
+
+- On a prompt sent between 22:00 and 06:00 local time, adds a line to Claude's context saying it is late.
+- Uses a stronger line after midnight.
+- Fires once an hour per session, not on every prompt.
+
+### Usage
+
+Nothing to run. To move the window, set `WRAP_UP_START` and `WRAP_UP_END` to hours from 0 to 23 (defaults 22 and 6). Any other value falls back to the default. The window can cross midnight or not. Set both to the same hour and the nudge never fires.
+
+### When to use it
+
+- You lose track of time in long sessions and want a second voice to notice.
+
+### Limitations
+
+- It only adds context. Whether and how Claude brings it up depends on Claude and on your other instructions.
+- It knows the clock, not how long you have been working. A session that starts at 23:00 gets nudged on its first prompt.
+- It also fires on prompts you didn't type, such as loop iterations, scheduled tasks and background agents reporting back. An overnight run can be told you're working late while you're asleep, and that uses up the hour, so your next prompt may get no nudge.
 
 
 ## Plugin layout
