@@ -22,7 +22,7 @@ After Phase 3e writes `last-retro.json`, generate the HTML report. `--viz` autho
    ```
    Print a note: "organic-earth.css not found, using minimal fallback styles."
 
-2. **Read the data:** `~/.claude/hindsight/last-retro.json` (just written in Phase 3e). This contains `all_findings`, `friction_scores`, severity counts, trend delta, mode, and window.
+2. **Read the data** saved in Phase 3e: `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`. The copy in the run folder exists only when this run's save was denied, and the other file is then from an earlier run. It contains `all_findings` (with severity and evidence quality), `friction_scores`, `trend_delta`, mode, and window.
 
 3. **Generate a self-contained HTML file** with these requirements:
    - `<!DOCTYPE html>` with `lang="en"` and `<meta charset="UTF-8">`

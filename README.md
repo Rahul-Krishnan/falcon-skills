@@ -79,6 +79,7 @@ None of these is required. Hindsight works on live transcripts alone.
 
 ### Limitations
 
+- Needs `python3` on the PATH.
 - Analysis quality depends on how much session history is on disk. A fresh machine with few sessions gives thin results. Widen the window with `window=30d`.
 - Claude Code asks before writing under `~/.claude`, and an allow rule doesn't change that. An unattended `--auto` run that is denied keeps its reports and state in a private folder under `/tmp` and lists where, and logs rule edits as held back.
 - The full pipeline runs several minutes and spins up subagents.
@@ -206,7 +207,7 @@ Each run writes a versioned `outcome-report.json` under
 identity. V2 reports, caches, and interrupted states remain historical records;
 they cannot be compared with v3 outcomes or resumed into the new workflow.
 
-Hone currently orchestrates through Claude Code. Evaluating another model requires
+Hone needs `python3` on the PATH. It currently orchestrates through Claude Code. Evaluating another model requires
 an available harness and permissions for that target. The report identifies actual
 models and configurations tested, missing evidence, and whether results came from
 simulation or execution. A small suite can verify a specific repair without proving

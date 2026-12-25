@@ -120,9 +120,15 @@ It prints the state file of this session's newest run if that run is unfinished.
 
 Write state to `${RUN_DIR}/state.json` at start:
 ```json
-{"workflow": "hindsight", "steps": {"phase0": "pending", "phase0_5": "pending", "phase1": "pending", "phase1_5": "pending", "phase2": "pending", "phase3": "pending"}, "gates": [], "open_questions": [], "auto": false, "rules_only": false, "config": null}
+{"workflow": "hindsight", "steps": {"phase0": "pending", "phase0_5": "pending", "phase1": "pending", "phase1_5": "pending", "phase2": "pending", "phase3": "pending", "phase3f": "pending"}, "gates": [], "open_questions": [], "window": null, "tone": null, "focus": null, "viz": false, "auto": false, "rules_only": false, "config": null}
 ```
-Set `auto` and `rules_only` from the parsed flags. Phase 0 fills in `config`.
+Set `window`, `tone`, `focus`, `viz`, `auto` and `rules_only` from the parsed arguments. A resumed run takes them from here, not from memory. Set `phase3f` to `"skipped"` unless `viz` is true. Phase 0 fills in `config` and replaces `window` with the resolved `{"start": ..., "end": ...}`.
+
+**Phase handoffs:** before marking one of these phases `"done"`, write its result to `${RUN_DIR}/`. A run resumed after a compaction has no other copy.
+- `phase0_5.json`: `setup_context`
+- `phase1.json`: each subagent's output
+- `phase1_5.json`: `collection_results`
+- `phase2.json`: `synthesis_results`
 
 Update each step to `"in_progress"` then `"done"` as you go. Track open questions. Before any exit, re-read: if `open_questions` has items answerable with another search/read/tool call, keep going. On re-entry, skip done steps.
 
@@ -130,7 +136,7 @@ Update each step to `"in_progress"` then `"done"` as you go. Track open question
 ```json
 {"step": "<from>_to_<to>", "judge": "self-check", "result": "pass", "ts": "<ISO 8601>"}
 ```
-Required transitions: phase0→phase0_5, phase0_5→phase1, phase1→phase1_5, phase1_5→phase2, phase2→phase3. Use `"result": "fail"` only when the transition should not proceed (eg zero sessions at phase0_5).
+Required transitions: phase0→phase0_5, phase0_5→phase1, phase1→phase1_5, phase1_5→phase2, phase2→phase3, and phase3→phase3f when `viz` is true. Use `"result": "fail"` only when the transition should not proceed (eg zero sessions at phase0_5).
 
 **Before every exit**, including errors and early exits, re-read the state file. All steps must be `"done"` or `"skipped"`; open questions must be empty or unanswerable. Resume any unfinished step that has no blocking error.
 
@@ -188,7 +194,7 @@ Read setup items 1, 2, 4, and 7 in parallel; item 5 can run alongside them.
    constraint_amnesia, output_neglect, memory_staleness, context_bloat,
    rule_contradiction, redundancy, hypomania_signals, zombie_file
    ```
-3. Parse the window argument if provided (override default).
+3. Parse the window argument if provided (override default). Save the resolved start and end as `window` in the state file.
 4. Check for `~/.claude/skills/session-history/scripts/cclog.py`. Set parser mode to `robust` if present, `fallback` if not. If fallback, tell the user: "For better results, install the session-history skill (provides a robust transcript parser)."
 5. Count fingerprints within the analysis window in `~/.claude/hindsight/fingerprints/*.json`. These Stop-hook summaries survive transcript removal and sync across machines with `~/.claude`.
 
@@ -206,7 +212,7 @@ Before launching subagents, run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_
   2. If no fingerprints directory exists, that's expected: fingerprints are an optional enhancement and the skill works on live transcripts alone.
   3. Do NOT proceed to Phase 1, Phase 2, or Phase 3
   4. Do NOT write `last-retro.json`
-  5. Set `phase0_5` to `"done"` and remaining steps (`phase1`, `phase1_5`, `phase2`, `phase3`) to `"skipped"`. Append a failed gate event with reason `"zero sessions"`.
+  5. Set `phase0_5` to `"done"` and remaining steps (`phase1`, `phase1_5`, `phase2`, `phase3`, `phase3f`) to `"skipped"`. Append a failed gate event with reason `"zero sessions"`.
   6. Exit cleanly: the pipeline ends here
 - If 0 live transcripts but fingerprints exist, proceed: the transcript scanner will use fingerprints as its data source.
 
@@ -284,7 +290,7 @@ After all subagents return and pass validation, synthesize their outputs:
    - Set auto-apply tier to NEEDS_APPROVAL (writes to user files)
    - Include the memory IDs to deduplicate/delete after promotion. Delete them only once the rule has been written to its target file and read back; if the promotion is logged instead of applied, keep them (the individual corrections become redundant once the pattern is codified)
    - Present in Phase 3 with a distinct `[PROMOTE]` tag so promotions are visually distinct from regular findings
-11. **Execute AUTO_APPLY** actions (internal state only: rotate old log files, clean temp data from `/tmp/hindsight_*` if present from fallback mode, remove fingerprint files older than 90 days from `~/.claude/hindsight/fingerprints/`). Remove files with `trash <path>`, never `rm`, and list the trashed paths in the changelog. `trash` is not pre-approved: if it is denied, leave the files, list them in the changelog as not removed, and carry on.
+11. **Execute AUTO_APPLY** actions (internal state only: rotate old log files, remove the files that versions before 0.3.2 left readable in `/tmp`, if you own them: `hindsight_fingerprints.json`, `hindsight_sessions.json`, `hindsight_memory_pending` and `hindsight_ws_*`, and nothing else there, remove fingerprint files older than 90 days from `~/.claude/hindsight/fingerprints/`). Remove files with `trash <path>`, never `rm`, and list the trashed paths in the changelog. `trash` is not pre-approved: if it is denied, leave the files, list them in the changelog as not removed, and carry on.
 
 **Handoff interface (Phase 2 → Phase 3):**
 ```
@@ -464,12 +470,14 @@ When the user selects "Done" or all findings are processed:
   "actions_skipped": <count>,
   "friction_scores": [<per-session scores, oldest to newest>],
   "friction_mean": <average friction score>,
+  "trend_delta": {"findings_delta": <change in findings_count>, "new_categories": [<category keys>], "resolved_categories": [<category keys>]} or null if there was no previous run,
   "mode": "<neutral|--roast|--hype> <--human|--ai|both>",
   "all_findings": [
     {
       "category": "<taxonomy category key>",
       "pattern": "<plain-language description>",
       "severity": "LOW|MEDIUM|HIGH|CRITICAL",
+      "evidence_quality": "STRONG|MODERATE|WEAK",
       "evidence_count": <number of incidents>,
       "evidence_sessions": <number of distinct sessions>,
       "evidence_items": [
@@ -511,7 +519,7 @@ Write `~/.claude/hindsight/reports/YYYY-MM-DD-hindsight.md` containing:
 
 #### 3f. Visual Report (only if --viz flag is set)
 
-Read [references/visual-report.md](references/visual-report.md) before this phase for the HTML specification, styles, save flow, and validation.
+Read [references/visual-report.md](references/visual-report.md) before this phase for the HTML specification, styles, save flow, and validation. Set `phase3f` to `"in_progress"` when you start, and to `"done"` only once the report is saved and checked. Read the findings from `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`. The copy in the run folder exists only when this run's save was denied, and the other file is then from an earlier run.
 
 ## Error Handling
 
@@ -526,11 +534,9 @@ Read [references/visual-report.md](references/visual-report.md) before this phas
 After context compaction:
 1. Re-read this file. A copy read from disk shows `${CLAUDE_SESSION_ID}` and `${CLAUDE_SKILL_DIR}` unfilled: get the first with `printenv CLAUDE_CODE_SESSION_ID`, and use the directory that holds this file for the second.
 2. Find the workflow state file with `latest-run` (see Workflow State) and re-read it to determine current step
-3. Re-read persisted intermediate results from `/tmp/hindsight_*.json` (fingerprints, sessions, memory, workspace manifest)
-4. Re-read `~/.claude/hindsight/last-retro.json` from disk, even if it was loaded before compaction.
+3. Re-read the handoff files of the finished phases from `${RUN_DIR}/` (see Workflow State), and `${RUN_DIR}/hindsight_*.json` if fallback mode wrote them (fingerprints, sessions, memory, workspace manifest)
+4. Re-read `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`, even if it was loaded before compaction. Until Phase 3e saves this run's results, that file is the previous run's.
 5. Skip completed phases and resume the first pending or in-progress step.
-
-Before context fills, persist the phase handoff and reset at a phase boundary.
 
 Persist findings, decisions, and rejected options as you reach them. After resuming, read those files; summaries retain state and paths but may omit or distort conclusions.
 

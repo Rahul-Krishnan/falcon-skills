@@ -232,6 +232,10 @@ class HindsightConfigTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("Traceback", result.stderr)
 
+    def test_collection_needs_a_folder(self):
+        # A default of /tmp would leave copies where other accounts can read them.
+        self.assertEqual(self.run_script("collect").returncode, 2)
+
     # count
 
     def count(self):

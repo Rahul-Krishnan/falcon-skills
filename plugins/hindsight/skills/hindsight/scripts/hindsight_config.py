@@ -3,8 +3,9 @@
 
   hindsight_config.py resolve          print the resolved config as JSON
   hindsight_config.py backup FILE      copy FILE into today's backups and print the copy's path
-  hindsight_config.py collect          copy the rule, context and standard files for the
-                                       no-subagent fallback, with a manifest
+  hindsight_config.py collect --out-dir DIR
+                                       copy the rule, context and standard files into a run's
+                                       folder for the no-subagent fallback, with a manifest
   hindsight_config.py count            print how many transcripts and fingerprints exist
   hindsight_config.py new-run ID       create a private folder for a run in session ID and
                                        print its path
@@ -206,7 +207,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("resolve")
     commands.add_parser("backup").add_argument("file")
-    commands.add_parser("collect").add_argument("--out-dir", default="/tmp")
+    commands.add_parser("collect").add_argument("--out-dir", required=True)
     commands.add_parser("count")
     for name in ("new-run", "latest-run"):
         run = commands.add_parser(name)
