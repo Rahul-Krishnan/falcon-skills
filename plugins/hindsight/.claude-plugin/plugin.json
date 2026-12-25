@@ -1,7 +1,7 @@
 {
   "name": "hindsight",
   "description": "Cross-session retrospective analysis for Claude Code. Reviews your recent sessions, surfaces recurring friction and mistakes, and proposes concrete improvements to your rules, memory, and workflow.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": {
     "name": "Rahul Krishnan"
   },

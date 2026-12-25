@@ -5,6 +5,11 @@
   hindsight_config.py backup FILE      copy FILE into today's backups and print the copy's path
   hindsight_config.py collect          copy the rule, context and standard files for the
                                        no-subagent fallback, with a manifest
+  hindsight_config.py count            print how many transcripts and fingerprints exist
+  hindsight_config.py new-run ID       create a private folder for a run in session ID and
+                                       print its path
+  hindsight_config.py latest-run ID    print the state file of session ID's newest run, or
+                                       nothing if that run is finished
 
 `resolve` reports one of three statuses. "missing" (no config file) and "ok" list the files
 hindsight may edit in `rule_files`. "invalid" means the config exists but can't be used, and
@@ -16,6 +21,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -135,6 +141,65 @@ def collect(out_dir):
     write_private(out_dir / "hindsight_ws_manifest.json", json.dumps(manifest, indent=2).encode())
 
 
+def entries(directory):
+    """List a directory, or nothing if it doesn't exist. Path.glob would also hide a denied read."""
+    try:
+        with os.scandir(directory) as found:
+            return list(found)
+    except FileNotFoundError:
+        return []
+
+
+def count():
+    """Count session files. A script, because `ls` outside the project can't be pre-approved."""
+    projects = [entry for entry in entries(Path("~/.claude/projects").expanduser())
+                if entry.is_dir()]
+    return {"transcripts": sum(entry.name.endswith(".jsonl")
+                               for project in projects for entry in entries(project.path)),
+            "fingerprints": sum(entry.name.endswith(".json")
+                                for entry in entries(STATE_DIR / "fingerprints"))}
+
+
+def unfinished(path):
+    """Whether a state file has steps left. One that can't be parsed was cut off mid-run."""
+    try:
+        steps = json.loads(Path(path).read_text(encoding="utf-8"))["steps"].values()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return True
+    return any(step not in ("done", "skipped") for step in steps)
+
+
+def run_prefix(session):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", session):
+        raise ValueError(f"{session!r} is not a session ID")
+    return f"hindsight-{session}-"
+
+
+def new_run(session, state_dir):
+    """Create a run's folder, closed to other accounts because it holds findings."""
+    prefix = run_prefix(session)
+    while True:
+        started = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        folder = Path(state_dir) / f"{prefix}{started}"
+        try:
+            folder.mkdir(mode=0o700)
+            return folder
+        except FileExistsError:
+            continue
+
+
+def latest_run(session, state_dir):
+    prefix = run_prefix(session)
+    runs = [entry for entry in entries(state_dir)
+            if entry.name.startswith(prefix) and entry.is_dir(follow_symlinks=False)
+            and entry.stat(follow_symlinks=False).st_uid == os.getuid()]
+    if not runs:
+        return None
+    # Only the newest: an older unfinished run was abandoned, not interrupted.
+    state = Path(max(runs, key=lambda entry: entry.name).path) / "state.json"
+    return state if state.exists() and unfinished(state) else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -142,6 +207,11 @@ def main():
     commands.add_parser("resolve")
     commands.add_parser("backup").add_argument("file")
     commands.add_parser("collect").add_argument("--out-dir", default="/tmp")
+    commands.add_parser("count")
+    for name in ("new-run", "latest-run"):
+        run = commands.add_parser(name)
+        run.add_argument("session")
+        run.add_argument("--state-dir", default="/tmp")
     args = parser.parse_args()
 
     try:
@@ -149,6 +219,12 @@ def main():
             print(json.dumps(resolve(), indent=2))
         elif args.command == "backup":
             backup(args.file)
+        elif args.command == "count":
+            print(json.dumps(count()))
+        elif args.command == "new-run":
+            print(new_run(args.session, args.state_dir))
+        elif args.command == "latest-run":
+            print(latest_run(args.session, args.state_dir) or "")
         else:
             collect(args.out_dir)
     except (OSError, ValueError) as error:

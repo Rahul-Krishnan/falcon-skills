@@ -80,6 +80,7 @@ None of these is required. Hindsight works on live transcripts alone.
 ### Limitations
 
 - Analysis quality depends on how much session history is on disk. A fresh machine with few sessions gives thin results. Widen the window with `window=30d`.
+- Claude Code asks before writing under `~/.claude`, and an allow rule doesn't change that. An unattended `--auto` run that is denied keeps its reports and state in a private folder under `/tmp` and lists where, and logs rule edits as held back.
 - The full pipeline runs several minutes and spins up subagents.
 - Findings are heuristic. Review proposed changes before applying them (or use `--auto` only when you trust the window).
 
@@ -119,6 +120,7 @@ It only finds surface-level code-quality issues. It's not a security audit, a pe
 - Fix mode edits your files. Commit (or stash) before you let it write, so `git` is your undo. The default scan target is exactly the work you haven't committed yet. Use `--auto` for a read-only pass.
 - The behavior gate is only as good as your project's tests. In a repo with no test command and no typecheck, it can't verify that a fix preserved behavior, and it says so rather than pretending otherwise.
 - Slop detection is heuristic and has taste baked in, so some findings are judgment calls. Read them before you accept them.
+- Fix modes need `python3` on the PATH to create the private folder for their undo copies. Without it, `--auto` and `--review` still report, but can't resume after a context compaction.
 
 ## context-contradiction-checker
 
@@ -156,6 +158,7 @@ It reads instruction files, not code. It's not a linter or a code reviewer.
 
 ### Limitations
 
+- Needs `python3` on the PATH.
 - Judgment calls are heuristic. A TENSION is a suggestion to look, not a verdict.
 - It reports on the context sources it can find on disk. Rules that live only in a system prompt or an MCP server's instructions are invisible to it.
 - Survives context compaction via a state file in `/tmp`, keyed on the session ID, but a very large context set still takes a while to walk.
@@ -497,9 +500,12 @@ A plugin ships a skill, hooks, or both, and has to ship at least one.
 
 A skill that shells out to its own script must not hardcode an install path. It runs
 both as an installed plugin and as a local skill in `~/.claude/skills/`, and the script
-lives in a different place in each. `CLAUDE_PLUGIN_ROOT` is set only for plugins, so
-resolve the directory once and reuse it (see context-contradiction-checker's Handoff
-Validation section for the pattern).
+lives in a different place in each. Write the path as
+`"${CLAUDE_SKILL_DIR}/scripts/..."`, which Claude Code fills in when the skill loads, in
+`SKILL.md` and in `allowed-tools`. It isn't filled in inside other files, such as references.
+Keep the quotes, or the command breaks when the install path has a space. The rule needs the
+same quotes, eg `Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/x.py" *)`, and matches only when the
+command is on one line.
 
 **`plugin.json`** needs `name`, `description`, `version`, `author.name`, and `keywords`.
 Its `name` must match the plugin directory.
@@ -507,15 +513,25 @@ Its `name` must match the plugin directory.
 **`SKILL.md` frontmatter** needs `name` (matching the plugin), a `description`, and
 `user-invocable` plus `allowed-tools`. `argument-hint` is optional and only belongs on
 skills that take arguments. Put these three at the top level: Claude Code ignores them
-under `metadata:`. The validator still accepts the `metadata.` form from the generic
-Agent Skills spec.
+under `metadata:`, so the validator rejects them there.
 
 Write the `description` as a quoted string, never a folded block (`>`). It is the string
 the model matches on to decide whether to invoke the skill, and a block scalar quietly
 inserts newlines into it.
 
 Declare `allowed-tools` explicitly. A skill without it inherits the full default toolset,
-which is more than any of these need.
+which is more than any of these need. Write one Bash rule per command: `Bash(ls:*), Bash(cat:*)`
+works, while `Bash(ls:*, cat:*)` approves neither. No rule covers `ls`, `cat` or `mkdir` on
+paths outside the project, so use Read and Write for files in `/tmp`. Write also needs approval
+under `~/.claude`, whatever the rules say, so a skill that saves there must handle a denial.
+A typed reply clears a skill's approvals, so ask with `AskUserQuestion` if commands follow.
+
+Name a state file after the session with `${CLAUDE_SESSION_ID}` in `SKILL.md`, so it can be found
+again after a compaction. It is filled in only when the skill loads, and not in `allowed-tools`.
+When it isn't filled in, get the same ID with `printenv CLAUDE_CODE_SESSION_ID`, allowed by that
+exact rule. If a skill can run more than once in a session, give each run its own name. Other
+accounts can read files that Write creates in `/tmp`, so put private ones in a folder with mode
+0700, as `state_dir.py` in unslop-code does.
 
 **`eval_criteria.json`** lives in `<name>-evals/` (older skills keep it directly in
 `evals/`, which still validates). `evals/` is regenerated from it, so edit the source,

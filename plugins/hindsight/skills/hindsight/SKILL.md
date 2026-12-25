@@ -1,10 +1,9 @@
 ---
 name: hindsight
 description: "Find recurring friction, mistakes, and workflow improvements across Claude Code sessions. Use for cross-session pattern reviews or /hindsight. For single-session questions, read that transcript directly or use session-history if installed."
-metadata:
-  user-invocable: true
-  argument-hint: "[window=7d] [--hype|--roast] [--human|--ai] [--viz] [--auto] [--rules-only]"
-  allowed-tools: "Task, Read, Glob, Grep, Bash(mkdir:*, cat:*, ls:*, touch:*, echo:*, python3:*, wait:*, which:*, cp:*, trash:*, tail:*, wc:*), Write, TodoWrite, AskUserQuestion"
+user-invocable: true
+argument-hint: "[window=7d] [--hype|--roast] [--human|--ai] [--viz] [--auto] [--rules-only]"
+allowed-tools: 'Task, Read, Write, Glob, Grep, Bash(date:*), Bash(printenv CLAUDE_CODE_SESSION_ID), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" *), Bash(~/.claude/skills/session-history/scripts/cclog.py:*), TodoWrite, AskUserQuestion'
 ---
 
 # /hindsight
@@ -99,21 +98,27 @@ When `viz` is true, print at Phase 0: "Visual report will be saved locally at th
 
 ## Workflow State
 
-**Create the workflow state file before any other tool call, for every invocation.**
+**Create the run folder and its state file before any other tool call, for every invocation.**
 
-**Run ID (compute once, at start):**
+**Run folder (create once, at start):**
 ```bash
-RUN_ID="hindsight-$(date +%Y%m%d-%H%M)"   # eg hindsight-20260713-0022
+python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" new-run <session ID>
 ```
-Use a separate state file for each run, including multiple runs in one session or runs dispatched by `/rem-sleep`.
+The session ID is `${CLAUDE_SESSION_ID}`; if that shows a variable, run exactly `printenv CLAUDE_CODE_SESSION_ID`. The command prints a new folder in `/tmp` that other accounts can't open, since the run's files hold findings. Below, `${RUN_DIR}` stands for that path: write it out in full, since shell variables don't last between commands. If the command fails, report the error and stop.
 
-**After compaction, recover the latest run ID from disk:**
+Use Read and Write for the state file and everything else in `/tmp`. Shell commands on paths outside the project need approval each time, whatever `allowed-tools` says.
+
+**Saving under `~/.claude`:** Claude Code asks before any Write or Edit there, whatever `allowed-tools` says, so an unattended run may be denied. If a file for `~/.claude` can't be saved, write it to `${RUN_DIR}/` under the same filename, use that copy for the rest of the run, and list its path under "Not saved" at the end of your report. Never report a denied save or rule edit as done. A rule edit that is denied counts as held back, not applied.
+
+Use a separate run folder for each run, including multiple runs in one session or runs dispatched by `/rem-sleep`.
+
+**After compaction, recover the latest run from disk** unless you still have its folder. Run this with the session ID in place:
 ```bash
-STATE_FILE=$(ls -t /tmp/workflow-hindsight-*.json 2>/dev/null | head -1)
+python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" latest-run <session ID>
 ```
-If that returns nothing, no run is in progress and you are starting fresh.
+It prints the state file of this session's newest run if that run is unfinished. If it succeeds and prints nothing, no run is in progress and you are starting fresh. If it fails or is denied, say so and stop: that does not mean there is no run.
 
-Write state to `/tmp/workflow-${RUN_ID}.json` at start:
+Write state to `${RUN_DIR}/state.json` at start:
 ```json
 {"workflow": "hindsight", "steps": {"phase0": "pending", "phase0_5": "pending", "phase1": "pending", "phase1_5": "pending", "phase2": "pending", "phase3": "pending"}, "gates": [], "open_questions": [], "auto": false, "rules_only": false, "config": null}
 ```
@@ -140,7 +145,7 @@ Before reading the full pipeline, determine which path applies:
 ```
 /hindsight invoked
   |
-  +--> Write workflow state file (ALWAYS — first action, before anything else)
+  +--> Create run folder and state file (ALWAYS — first action, before anything else)
   +--> Parse arguments (always)
   +--> Phase 0: Setup (always)
   +--> Phase 0.5: Pre-flight session check
@@ -187,17 +192,13 @@ Read setup items 1, 2, 4, and 7 in parallel; item 5 can run alongside them.
 4. Check for `~/.claude/skills/session-history/scripts/cclog.py`. Set parser mode to `robust` if present, `fallback` if not. If fallback, tell the user: "For better results, install the session-history skill (provides a robust transcript parser)."
 5. Count fingerprints within the analysis window in `~/.claude/hindsight/fingerprints/*.json`. These Stop-hook summaries survive transcript removal and sync across machines with `~/.claude`.
 
-6. Run `mkdir -p ~/.claude/hindsight/{logs,reports,fingerprints}` to create output directories.
+6. Create no directories: Write makes any that are missing.
 
-7. Resolve the [rule files](#rule-files): run `python3 scripts/hindsight_config.py resolve`, with the script path relative to this skill file's directory. Save its output as `config` in the state file and as `setup_context.config`. Later phases use that saved copy and never re-read the config. If `status` is `invalid`, print the `error` now and repeat it in the report. Do the same for each path in `missing_files`; a missing context file is not being protected.
+7. Resolve the [rule files](#rule-files): run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" resolve`. If that path still shows a variable, use the directory that holds this file. Save its output as `config` in the state file and as `setup_context.config`. Later phases use that saved copy and never re-read the config. If `status` is `invalid`, print the `error` now and repeat it in the report. Do the same for each path in `missing_files`; a missing context file is not being protected.
 
 ### Phase 0.5: Pre-flight Session Check
 
-Before launching subagents, count both data sources:
-- Count **live transcripts** (current machine):
-  - If `robust` mode: Run `~/.claude/skills/session-history/scripts/cclog.py --format=json projects 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(sum(p['sessions'] for p in d.get('projects',[])))"` and check the total session count across all projects.
-  - If `fallback` mode: Run `ls ~/.claude/projects/*/*.jsonl 2>/dev/null | wc -l` to count session files.
-- Count **fingerprints** (persisted across machines): Run `ls ~/.claude/hindsight/fingerprints/*.json 2>/dev/null | wc -l`.
+Before launching subagents, run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" count`. It prints `transcripts` (session files on this machine) and `fingerprints` (persisted across machines). If it fails, report the error and stop: a failed count is not zero sessions.
 
 **Zero-session exit flow (MANDATORY):**
 - If 0 live transcripts AND 0 fingerprints:
@@ -283,7 +284,7 @@ After all subagents return and pass validation, synthesize their outputs:
    - Set auto-apply tier to NEEDS_APPROVAL (writes to user files)
    - Include the memory IDs to deduplicate/delete after promotion. Delete them only once the rule has been written to its target file and read back; if the promotion is logged instead of applied, keep them (the individual corrections become redundant once the pattern is codified)
    - Present in Phase 3 with a distinct `[PROMOTE]` tag so promotions are visually distinct from regular findings
-11. **Execute AUTO_APPLY** actions (internal state only: rotate old log files, clean temp data from `/tmp/hindsight_*` if present from fallback mode, remove fingerprint files older than 90 days from `~/.claude/hindsight/fingerprints/`). Remove files with `trash <path>`, never `rm`, and list the trashed paths in the changelog.
+11. **Execute AUTO_APPLY** actions (internal state only: rotate old log files, clean temp data from `/tmp/hindsight_*` if present from fallback mode, remove fingerprint files older than 90 days from `~/.claude/hindsight/fingerprints/`). Remove files with `trash <path>`, never `rm`, and list the trashed paths in the changelog. `trash` is not pre-approved: if it is denied, leave the files, list them in the changelog as not removed, and carry on.
 
 **Handoff interface (Phase 2 → Phase 3):**
 ```
@@ -375,7 +376,7 @@ Format rules:
    - If `rules_only` is true, apply nothing except rule additions and updates in those files.
    - If `config.status` is `invalid`, or `config` is absent from the state file, apply nothing.
 
-   Before the first auto-edit to any file, run `python3 scripts/hindsight_config.py backup <file>` (path relative to this skill file's directory). It prints the backup's location and never overwrites an earlier one. If it exits non-zero, do not edit that file.
+   Before the first auto-edit to any file, run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" backup <file>`. It prints the backup's location and never overwrites an earlier one. If it exits non-zero, do not edit that file.
 
    For each applied finding, log: `[AUTO-APPLIED] #N [SEV] <category>: <action taken>`. Append every finding held back by a limit or a failed backup to the `## Hindsight` section as `- [ ] [SEV] <category>: <pattern> — <proposed_action>` (step 2's format). If `config.status` is `invalid`, also append `- [ ] [HIGH] config: <error>`. Append `- [ ] [HIGH] config: <path> does not exist` for each path in `config.missing_files`.
 2. Collect all HIGH and CRITICAL severity NEEDS_APPROVAL findings. Append them to `~/.claude/state/overnight-flags.md` under a `## Hindsight` section (create the section if not present; do not overwrite existing content in the file: append only):
@@ -498,7 +499,7 @@ The `all_findings` array captures every finding with its final disposition, evid
 
 Store skipped findings in `unresolved_findings` for the next run's recurrence check. Increase recurring findings one severity level, capped at HIGH; persistence alone cannot make a finding CRITICAL. Drop findings absent from the new window.
 
-3. Verify both files were written by reading the first line of each (issue both Read calls in a single message).
+3. Verify both files were written by reading the first line of each (issue both Read calls in a single message). If either was denied, follow "Saving under `~/.claude`" above.
 
 **Level 3: Full report (on user request):**
 
@@ -523,8 +524,8 @@ Read [references/visual-report.md](references/visual-report.md) before this phas
 ## Context Compaction Protection
 
 After context compaction:
-1. Re-invoke hindsight to reload this file through the skill loader.
-2. Re-read the workflow state file (`/tmp/workflow-${RUN_ID}.json`) to determine current step
+1. Re-read this file. A copy read from disk shows `${CLAUDE_SESSION_ID}` and `${CLAUDE_SKILL_DIR}` unfilled: get the first with `printenv CLAUDE_CODE_SESSION_ID`, and use the directory that holds this file for the second.
+2. Find the workflow state file with `latest-run` (see Workflow State) and re-read it to determine current step
 3. Re-read persisted intermediate results from `/tmp/hindsight_*.json` (fingerprints, sessions, memory, workspace manifest)
 4. Re-read `~/.claude/hindsight/last-retro.json` from disk, even if it was loaded before compaction.
 5. Skip completed phases and resume the first pending or in-progress step.

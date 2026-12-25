@@ -1,10 +1,9 @@
 ---
 name: unslop-code
 description: "Detect and roast AI code slop - redundant, unreadable, or unnecessarily complex code patterns. Focuses on stupid comments, sloppy tests, over-abstraction, and repetitive code that makes codebases painful to maintain. Do NOT use for security audits, performance profiling, architectural review, or linting — this skill only finds surface-level AI code quality issues."
-metadata:
-  user-invocable: true
-  argument-hint: "[files-or-dirs] [--auto|--auto-fix] [--review]"
-  allowed-tools: "Read, Glob, Grep, Bash(git:*, npm:*, pnpm:*, yarn:*, pytest:*, go:*, cargo:*, tsc:*, npx tsc:*, ruff:*, mypy:*, trash /tmp/unslop-:*, cat:*, ls:*, echo:*), Edit, Write, AskUserQuestion"
+user-invocable: true
+argument-hint: "[files-or-dirs] [--auto|--auto-fix] [--review]"
+allowed-tools: 'Read, Glob, Grep, Edit, Write, AskUserQuestion, Bash(printenv CLAUDE_CODE_SESSION_ID), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/state_dir.py" *), Bash(git symbolic-ref refs/remotes/origin/HEAD), Bash(npm test:*), Bash(pnpm test:*), Bash(yarn test:*), Bash(pytest:*), Bash(go test:*), Bash(cargo test:*), Bash(tsc --noEmit:*), Bash(npx tsc --noEmit:*), Bash(ruff check:*), Bash(mypy:*)'
 ---
 
 # Unslop Code
@@ -42,11 +41,25 @@ When `--review` is set:
 
 ## Workflow State
 
-At start, write `/tmp/unslop-${CLAUDE_CODE_CURRENT_SESSION_ID}.json`. The path must be **derivable, not remembered**: it holds the pre-fix file contents that are the only revert source, and a random or timestamped name cannot be reconstructed after a context compaction. The session ID is unique per run, so concurrent runs do not collide.
+At start, create this session's state folder:
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/state_dir.py" <session-id>
+```
+`<session-id>` is `${CLAUDE_SESSION_ID}`. If that still shows a variable, run exactly `printenv CLAUDE_CODE_SESSION_ID` and use its output. If the script's path still shows a variable, use the directory that holds this file. The script prints a folder in `/tmp` that other accounts can't open, since the state file holds copies of the source. If it fails, eg because `python3` isn't installed, don't write the file anywhere else. `--auto` and `--review` never edit source files, so they carry on without a state file: skip every step below that reads or writes it, keep the gate events for the report, and say in the report that there is no state file and why. Every other mode reports the error and stops, because the file is its undo copy.
+
+Write the state to `state.json` in that folder. Read and write it with Read and Write, since shell commands on `/tmp` need approval each time. The path must be **derivable, not remembered**: it holds the pre-fix file contents that are the only revert source, and a random or timestamped name cannot be reconstructed after a context compaction. After one, run the same command again: it prints the same folder.
 
 ```json
 {"status": "scanning", "source": "", "findings": [], "files_scanned": [], "gates": []}
 ```
+
+**Files from earlier runs in this session.** Before the first write, Read `state.json`, then `state-2.json`, `state-3.json` and up, until one doesn't exist. If the last file that exists is `done`, reuse its name; otherwise take the next number. Never overwrite a file that isn't `done`: it may hold the only copy of someone's code. This run's file is therefore always the last one, which is how to find it after a compaction.
+
+**Resuming or starting new.** The re-entry rules below apply on their own only when you are continuing this run after a compaction. If the user has just invoked the skill, or you can't tell, any unfinished file belongs to an earlier run, and the user may have edited the code since. For every numbered file that is `fixing` or `verifying`, not just the last one, change no source file on its account, and:
+
+- **Interactive:** name the files in its `modified_files` and ask with `AskUserQuestion`: follow its re-entry rule, which for `fixing` replaces the current contents with the saved copy; leave everything as it is and start a new run; or stop. If they choose to leave it, set that file's `status` to `dismissed`, changing nothing else in it, so later runs don't ask again.
+- **`--auto-fix`:** stop. Report the interrupted run, the files, and the state file's path, and say that running without `--auto-fix` offers a choice.
+- **`--auto` and `--review`:** mention the interrupted run and the state file's path in the report, then carry on with a new state file.
 
 **Gate events.** This skill deletes code and sometimes puts it back. Every decision that guards a destructive edit appends one event to `gates[]` in the state file:
 
@@ -86,6 +99,9 @@ The point is that a claim is auditable against a record: a run that reports fixe
 | `choosing` | before Step 4's menu (skipped under `--auto`/`--auto-fix`, where nobody is being asked) | Nothing is applied. Re-present the menu. |
 | `fixing` | wave 2 of Step 4 starts | **Gated edits are partially applied.** Restore every path in `modified_files` from `pre_fix_content`, which discards the half-finished wave 2 and keeps wave 1. Do not try to finish the wave: there is no per-edit ledger of what landed before the interruption, so resuming is guesswork. Report the run as interrupted and reverted to the last known-safe state. Never re-scan. |
 | `verifying` | before Step 5 | Fixes are applied but ungated. Resume at Step 5. Do not re-scan and do not re-apply. |
+| `failed` | the run ended with a `fail` gate | Nothing to resume. Keep the file: it is there for the user to recover from. |
+| `dismissed` | the user chose to leave an interrupted run as it is | Nothing to resume, and don't ask about it again. Keep the file. |
+| `done` | the run completed | Nothing to resume. |
 
 Three content maps are recorded, and they are not interchangeable:
 
@@ -93,7 +109,9 @@ Three content maps are recorded, and they are not interchangeable:
 - `pre_fix_content`: map of {path → content after wave 1, before wave 2}. The revert target for a failed gate.
 - `post_fix_content`: map of {path → content written at the end of wave 2}. What Step 5 compares against to detect a file that changed underneath it. It does not exist until wave 2 finishes, which is why the `fixing` rule above reverts rather than compares.
 
-Trash the state file once the run completes (final report delivered, or report-only exit) — it holds three copies of the scanned source and should not linger in a shared temp dir.
+**If any gate result is `fail`, keep the state file:** set `status` to `failed`, change nothing else in it, and give its path in the report. It may hold the only copy of an untracked file.
+
+Otherwise, once the run completes (final report delivered, or report-only exit), use Write to replace the whole state file with `{"status": "done"}`. It holds three copies of the scanned source, which should not linger in a temp dir, and Write needs no approval there while deleting it would.
 
 ## Step Interfaces
 
@@ -108,7 +126,7 @@ Each block below is the handoff interface for one transition: what the step must
 - `findings`: array of {id, pattern, location, severity, why_slop, snippet, fix}
 - `severity` values: `CRITICAL` | `HIGH` | `MEDIUM` | `LOW`
 
-**Step 3 → Step 4 handoff interface produces**: rendered report (required); gate: wait for user numeric input before proceeding (skipped under `--auto`/`--auto-fix`, where nobody is being asked)
+**Step 3 → Step 4 handoff interface produces**: rendered report (required); gate: wait for the user's choice before proceeding (skipped under `--auto`/`--auto-fix`, where nobody is being asked)
 
 **Step 4 → Step 5 handoff interface produces** (when any fix was applied):
 - `modified_files`: array of paths edited
@@ -156,7 +174,9 @@ Summary stats + detailed findings with code snippets
 
 **Step 4: Let user pick fixes**
 
-After the report, present options as a numbered list and **wait for the user's numeric reply before proceeding**. If the user replies with anything other than 1, 2, 3, or 4, respond: "Please reply with 1, 2, 3, or 4."
+After the report, ask with `AskUserQuestion` and **wait for the user's choice before proceeding**. Use it for every question in this step: a typed reply is a new message, which clears this skill's pre-approved commands, so the Step 4 baseline and Step 5 checks would each need approval.
+
+If `AskUserQuestion` is unavailable, show the options as a numbered list instead and say that the checks may now ask for approval. If the reply is anything other than 1, 2, 3, or 4, respond: "Please reply with 1, 2, 3, or 4."
 
 ```
 How would you like to proceed?
@@ -166,15 +186,15 @@ How would you like to proceed?
   4. Report only — no changes, just the roast
 ```
 
-In --auto mode: skip this menu and take option 4 (Report only). In --auto-fix mode: skip this menu and take option 1 (Fix all). Everything below in this step — the menu, the severity ask, the per-finding y/n — is unreachable in those modes; nobody is there to answer it.
+In --auto mode: skip this menu and take option 4 (Report only). In --auto-fix mode: skip this menu and take option 1 (Fix all). Everything below in this step — the menu, the severity ask, the per-finding question — is unreachable in those modes; nobody is there to answer it.
 
-**For "Fix by severity" (option 2)**: ask "Fix CRITICAL, HIGH, MEDIUM, or LOW? (list all that apply, e.g. 'CRITICAL HIGH')" and wait for reply before applying.
+**For "Fix by severity" (option 2)**: ask "Which severity levels should I fix?" as a multi-select question with CRITICAL, HIGH, MEDIUM and LOW as the options, and wait for the answer before applying.
 
 **For "Interactive" mode (option 3)**:
 - Present each finding one at a time: show Pattern, Location, snippet, and proposed fix
-- Ask "Fix this? (y/n)" and wait for reply before moving to the next finding
-  - `y` = apply the fix to the file now
-  - `n` = skip this finding, do not apply
+- Ask "Fix this?" with the options Yes and No, and wait for the answer before moving to the next finding
+  - Yes = apply the fix to the file now
+  - No = skip this finding, do not apply
 - After the last finding, output a summary: "Applied X fixes, skipped Y. Files modified: [list]"
 
 **Before applying any gated fixes (options 1, 2, or 3, and `--auto-fix`)**: find the Step 5 check(s) for the touched files and run them once as a **baseline**. Record each check's command and pass/fail as `baseline_status` in the state file, and emit the `baseline_recorded` gate event. This is what makes the gate's blame honest — without it, a repo that was already red gets its cleanup wrongly reverted.
