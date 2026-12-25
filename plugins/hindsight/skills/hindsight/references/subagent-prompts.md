@@ -20,31 +20,31 @@ for path in sorted(glob.glob(os.path.expanduser('~/.claude/hindsight/fingerprint
             fps.append(json.load(f))
     except: pass
 json.dump(fps, sys.stdout)
-" > /tmp/hindsight_fingerprints.json 2>/dev/null &
+" > "<run folder>/hindsight_fingerprints.json" 2>/dev/null &
 
   # List sessions for each local project.
   for proj in $(~/.claude/skills/session-history/scripts/cclog.py --format=json projects 2>/dev/null | python3 -c "import sys,json; [print(p['path']) for p in json.load(sys.stdin).get('projects',[])]"); do
     ~/.claude/skills/session-history/scripts/cclog.py --format=json --project="$proj" sessions 2>/dev/null
-  done > /tmp/hindsight_sessions.json &
+  done > "<run folder>/hindsight_sessions.json" &
 
   # Defer memory collection to MCP.
-  touch /tmp/hindsight_memory_pending &
+  touch "<run folder>/hindsight_memory_pending" &
 
   wait
 
   # Rule, context, user, and project configuration files. Runs last and in the foreground
   # so its exit status decides whether collection is reported complete.
-  python3 "<skill dir>/scripts/hindsight_config.py" collect
+  python3 "<skill dir>/scripts/hindsight_config.py" collect --out-dir "<run folder>"
 ) && echo "Collection complete"
 ```
 
-Replace `<skill dir>` with the directory that holds SKILL.md. `collect` clears its output from earlier runs, then writes `/tmp/hindsight_ws_manifest.json`, which maps each source path to its copy in `/tmp`. If "Collection complete" does not print, do not use the manifest: read the files listed in the prompt for Subagent 3 directly.
+Replace `<skill dir>` with the directory that holds SKILL.md, and `<run folder>` with the folder `new-run` printed. These files hold session details, so never write them straight to `/tmp`, where other accounts can read them. `collect` clears its own earlier output, then writes `hindsight_ws_manifest.json` in the run folder, which maps each source path to its copy there. If "Collection complete" does not print, do not use the manifest: read the files listed in the prompt for Subagent 3 directly.
 
 Then call `memory_recall` (MCP tool, can't be backgrounded) to collect memory data.
 
 ### Step B: Single-pass analysis
 
-Read `/tmp/hindsight_*` and analyze transcript patterns, memory, and workspace rules in one pass. Return one structured result.
+Read `<run folder>/hindsight_*` and analyze transcript patterns, memory, and workspace rules in one pass. Return one structured result.
 
 Structure the single-pass output as:
 ```json
