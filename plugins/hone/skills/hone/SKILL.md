@@ -3,7 +3,7 @@ name: hone
 description: "Evaluate and improve an existing skill, command, hook, or script against real task outcomes and a fixed baseline. Preserve user preferences; simplify instructions that no longer help. Use for artifact failures, drift, or model migrations, not application code review or new artifacts."
 user-invocable: true
 argument-hint: "[<type>] <name> [--auto|--confirm] [--rounds N] [--with-baseline] [--run-id ID]"
-allowed-tools: "Task, Read, Write, Edit, Glob, Grep, Bash(python3:*, ls:*, cat:*, cp:*, mkdir:*, test:*, wc:*, date:*, grep:*, find:*, diff:*), TodoWrite, AskUserQuestion"
+allowed-tools: 'Task, Read, Write, Edit, Glob, Grep, Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check_scope.py" *), Bash(ls:*), Bash(cat:*), Bash(test:*), Bash(wc:*), Bash(date:*), Bash(grep:*), Bash(diff:*), TodoWrite, AskUserQuestion'
 metadata:
   version: "3.0"
   compatibility: "Claude Code orchestration; Python 3 for bundled checks. Other target models require an available execution harness."
@@ -64,6 +64,10 @@ progress and explicit stopping conditions; attended tasks may not need state
 machines. Verify check results independently of the model's claims.
 
 ## Run record and compatibility
+
+This skill's directory, `HONE_DIR` in the references, is `${CLAUDE_SKILL_DIR}`.
+If that still shows a variable, use the directory that holds this file. In commands,
+write its path out in full, in double quotes: that form of `check_scope.py` is pre-approved.
 
 Create `~/skill-eval/<artifact-name>/<run-id>/` after resolving the artifact.
 Never overwrite a run directory. Use the parent directory name for `SKILL.md`;

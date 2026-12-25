@@ -1,9 +1,8 @@
 ---
 name: context-contradiction-checker
 description: "Detect contradictory, inconsistent, or duplicated instructions across all active Claude Code context sources (CLAUDE.md and AGENTS.md files, .claude/rules, skills, hooks). Use when asked to check for contradictions in context, find inconsistencies across rules, or audit Claude setup for contradictory instructions. Do not use to analyze code files or non-instruction documentation. Not a linter or code reviewer."
-metadata:
-  user-invocable: true
-  allowed-tools: "Read, Glob, Grep, Bash(echo:*, cat:*, ls:*, python3:*), Edit, Write"
+user-invocable: true
+allowed-tools: 'Read, Glob, Grep, Edit, Write, Bash(printenv CLAUDE_CODE_SESSION_ID), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/state_dir.py" *), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/validate_handoffs.py" *)'
 ---
 
 # Context Contradiction Checker
@@ -42,7 +41,13 @@ This is deliberately stricter than full-scan mode, which skips missing files sil
 
 ## Workflow State
 
-At invocation start, write `/tmp/contradiction-check-<session-id>.json`, where `<session-id>` is the current Claude Code session ID (`echo $CLAUDE_CODE_SESSION_ID`):
+At invocation start, create this session's state folder:
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/state_dir.py" <session-id>
+```
+`<session-id>` is `${CLAUDE_SESSION_ID}`. If that still shows a variable, run exactly `printenv CLAUDE_CODE_SESSION_ID` and use its output. The script prints a folder in `/tmp` that other accounts can't open, since the state file quotes your instruction files. If it fails, report the error and stop. Below, `<state-dir>` stands for that folder.
+
+Then use Write to create `<state-dir>/state.json`. Contents:
 ```json
 {
   "mode": "full|targeted|single-file",
@@ -54,7 +59,7 @@ At invocation start, write `/tmp/contradiction-check-<session-id>.json`, where `
   "gates": []
 }
 ```
-The filename keys on the session ID, not the wall clock, so a resuming model can always reconstruct it. The session ID is stable across compaction; a timestamp is not.
+The folder name keys on the session ID, not the wall clock, because the ID is stable across compaction and a timestamp is not. This file shows the ID only when the skill is loaded, so after a compaction get it from `printenv` the same way, then run the same script again: it prints the same folder.
 
 Set `"auto"` to `true` when the `--auto` flag was passed. Re-read this state file at the start of each step (before reading any other files) to ensure progress survives context compaction. Update `"step"` after completing each step. After Step 1 completes, write the full directives list to `"directives"` (each entry `{text, source_file, topic}`) — persist the list itself, not a count, because Step 2 consumes it. After Step 2 completes, update `"issues_found"` with the full issues list.
 
@@ -62,18 +67,12 @@ Set `"auto"` to `true` when the `--auto` flag was passed. Re-read this state fil
 
 The typed interfaces declared at each step boundary are enforced by a bundled validator, not by self-inspection. A schema nobody runs is documentation; a schema the gate runs is a contract.
 
-**Resolve the skill directory once, at invocation start**, and reuse `$CCC_DIR` at every call site below. This skill runs both as an installed plugin and as a local skill, and the validator lives in a different place in each. `CLAUDE_PLUGIN_ROOT` is set only for plugins, so hardcoding either path breaks the other:
-
-```bash
-CCC_DIR="${CLAUDE_PLUGIN_ROOT:+$CLAUDE_PLUGIN_ROOT/skills/context-contradiction-checker}"
-CCC_DIR="${CCC_DIR:-$HOME/.claude/skills/context-contradiction-checker}"
-```
+The validator is bundled with this skill. Its path in the commands below is filled in when the skill loads, both as an installed plugin and as a local skill, and it is pre-approved in that form, so run each command as written, on one line, with only `<state-dir>` replaced. If a path still shows a variable, use the directory that holds this file.
 
 At each gate, write the handoff payload into the state file **under a key named for the handoff** (`step1_to_step2`, `step2_to_step3`, `step3_to_step4`) alongside the flat top-level fields, then run:
 
 ```bash
-python3 "$CCC_DIR/scripts/validate_handoffs.py" \
-  /tmp/contradiction-check-<session-id>.json --handoff step1_to_step2 --json
+python3 "${CLAUDE_SKILL_DIR}/scripts/validate_handoffs.py" <state-dir>/state.json --handoff step1_to_step2 --json
 ```
 
 Interpret the exit code:
@@ -88,8 +87,8 @@ Use `--handoff workflow_state` to validate the top-level envelope right after th
 
 **Context compaction recovery:** If context is compacted or prior step outputs are unavailable:
 
-1. **Re-read this file** (`$CCC_DIR/SKILL.md`, resolved as above) first. After compaction you have no reliable memory of the workflow itself, only of having been in one — so recover the instructions before acting on them.
-2. Re-read the state file at `/tmp/contradiction-check-<session-id>.json` (reconstruct the path from `echo $CLAUDE_CODE_SESSION_ID`).
+1. **Re-read this file** (`${CLAUDE_SKILL_DIR}/SKILL.md`) first. After compaction you have no reliable memory of the workflow itself, only of having been in one — so recover the instructions before acting on them.
+2. Re-read the state file at `<state-dir>/state.json` (if you no longer have the folder, run `state_dir.py` again as in Workflow State).
 3. Resume from the step named in `"step"`.
 
 The state file is the sole source of truth for `mode`, `auto`, `files_found`, `directives`, `issues_found`, and `gates` — every input a later step needs is in it, so no step ever has to re-run an earlier one. If the file is missing: stop with "Workflow state lost — re-run /context-contradiction-checker to start fresh."
@@ -191,8 +190,7 @@ Required: both fields present as non-empty arrays, and both persisted to the sta
 
 **Validate before proceeding** (see [Handoff Validation](#handoff-validation-deterministic)):
 ```bash
-python3 "$CCC_DIR/scripts/validate_handoffs.py" \
-  /tmp/contradiction-check-<session-id>.json --handoff step1_to_step2 --json
+python3 "${CLAUDE_SKILL_DIR}/scripts/validate_handoffs.py" <state-dir>/state.json --handoff step1_to_step2 --json
 ```
 Exit 1 = CRITICAL_STOP. Do not enter Step 2 on invalid handoff data.
 
@@ -253,8 +251,7 @@ Required: `issues` array (empty array valid — handled by HIGH gate above).
 
 **Validate before proceeding.** Write the payload under a `step2_to_step3` key in state, then:
 ```bash
-python3 "$CCC_DIR/scripts/validate_handoffs.py" \
-  /tmp/contradiction-check-<session-id>.json --handoff step2_to_step3 --json
+python3 "${CLAUDE_SKILL_DIR}/scripts/validate_handoffs.py" <state-dir>/state.json --handoff step2_to_step3 --json
 ```
 Exit 1 = CRITICAL_STOP. The schema enforces `type` ∈ {CONFLICT, TENSION, OVERLAP} and `confidence` ∈ [0, 100], so a malformed classification is caught here rather than surfacing in the report.
 
@@ -316,8 +313,7 @@ Required: `report_presented` must be `true`. Empty `issues` = HIGH gate stop (no
 
 **Validate before proceeding.** Write the payload under a `step3_to_step4` key in state (including `report_presented: true`), then:
 ```bash
-python3 "$CCC_DIR/scripts/validate_handoffs.py" \
-  /tmp/contradiction-check-<session-id>.json --handoff step3_to_step4 --json
+python3 "${CLAUDE_SKILL_DIR}/scripts/validate_handoffs.py" <state-dir>/state.json --handoff step3_to_step4 --json
 ```
 Exit 1 = CRITICAL_STOP. Skip this validation when `auto` is `true` — there is no Step 4 to hand off to.
 

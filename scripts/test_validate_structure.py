@@ -23,9 +23,8 @@ VALIDATOR = Path(__file__).parent / "validate_structure.py"
 GOOD_SKILL = """---
 name: demo
 description: "A demo skill."
-metadata:
-  user-invocable: true
-  allowed-tools: "Read, Write"
+user-invocable: true
+allowed-tools: "Read, Write"
 ---
 
 # Demo
@@ -75,8 +74,8 @@ GOOD_MARKETPLACE = {
 SKILL_DEEP_NESTING = """---
 name: demo
 description: "A demo skill."
+user-invocable: true
 metadata:
-  user-invocable: true
   some-other-block:
     allowed-tools: buried-three-levels-deep
 ---
@@ -88,12 +87,11 @@ SKILL_TAB_INDENTED = (
 SKILL_TOOLS_AS_LIST = """---
 name: demo
 description: "A demo skill."
-metadata:
-  user-invocable: true
-  allowed-tools:
-    - Read
-    - Write
-    - Bash
+user-invocable: true
+allowed-tools:
+  - Read
+  - Write
+  - Bash
 ---
 """
 # Same-indent sequence items are valid YAML too, and a following sibling key must still
@@ -101,22 +99,29 @@ metadata:
 SKILL_TOOLS_AS_FLAT_LIST = """---
 name: demo
 description: "A demo skill."
-metadata:
-  allowed-tools:
-  - Read
-  - Write
-  user-invocable: true
+allowed-tools:
+- Read
+- Write
+user-invocable: true
 ---
 """
 
-# Claude Code reads these fields only at the top level, so that form must validate.
-SKILL_TOP_LEVEL_FIELDS = """---
+# Claude Code reads these fields only at the top level and ignores them here.
+SKILL_FIELDS_UNDER_METADATA = """---
 name: demo
 description: "A demo skill."
-user-invocable: true
-allowed-tools: "Read, Write"
+metadata:
+  user-invocable: true
+  argument-hint: "[file]"
+  allowed-tools: "Read, Write"
 ---
 """
+
+
+def skill_with_tools(tools):
+    return GOOD_SKILL.replace('"Read, Write"', tools)
+
+
 SKILL_TOP_LEVEL_NO_TOOLS = """---
 name: demo
 description: "A demo skill."
@@ -237,7 +242,8 @@ CASES = [
      {"marketplace": {"name": "m", "plugins": [{"name": "demo", "source": 1, "description": "d"}]}}, "fail"),
 
     # False negatives: malformed frontmatter that used to pass.
-    ("allowed-tools buried below metadata's children", {"skill": SKILL_DEEP_NESTING}, "fail"),
+    ("allowed-tools buried below metadata's children", {"skill": SKILL_DEEP_NESTING},
+     "fail", "missing or empty 'allowed-tools'"),
     ("frontmatter indented with tabs", {"skill": SKILL_TAB_INDENTED}, "fail"),
 
     # False positives: valid YAML that used to be rejected.
@@ -245,7 +251,25 @@ CASES = [
     ("allowed-tools as a same-indent list, followed by a sibling key",
      {"skill": SKILL_TOOLS_AS_FLAT_LIST}, "pass"),
 
-    ("Claude Code fields at the top level", {"skill": SKILL_TOP_LEVEL_FIELDS}, "pass"),
+    ("Claude Code fields under metadata", {"skill": SKILL_FIELDS_UNDER_METADATA},
+     "fail", "'allowed-tools' is under 'metadata'"),
+    ("argument-hint under metadata",
+     {"skill": GOOD_SKILL.replace("allowed-tools", "metadata:\n  argument-hint: x\nallowed-tools")},
+     "fail", "'argument-hint' is under 'metadata'"),
+    ("several commands in one Bash rule",
+     {"skill": skill_with_tools('"Read, Bash(ls:*, cat:*)"')}, "fail", "one rule per command"),
+    ("several commands in one Bash rule in a list",
+     {"skill": skill_with_tools('\n  - Read\n  - Bash(ls:*, npx tsc:*)')}, "fail", "one rule per command"),
+    ("exact commands in one Bash rule",
+     {"skill": skill_with_tools('"Read, Bash(git status, git diff)"')}, "fail", "one rule per command"),
+    ("space wildcards in one Bash rule",
+     {"skill": skill_with_tools('"Read, Bash(ls *, cat *)"')}, "fail", "one rule per command"),
+    ("an exact command before a wildcard in one Bash rule",
+     {"skill": skill_with_tools('"Read, Bash(git diff, ls:*)"')}, "fail", "one rule per command"),
+    ("a Bash rule with a quoted script path",
+     {"skill": skill_with_tools("'Read, Bash(python3 \"${CLAUDE_SKILL_DIR}/x.py\" *), Bash(ls:*)'")}, "pass"),
+    ("one Bash rule per command",
+     {"skill": skill_with_tools('"Read, Bash(ls:*), Bash(python3 ${CLAUDE_SKILL_DIR}/x.py:*), Bash(git diff)"')}, "pass"),
     ("top-level frontmatter still requires allowed-tools",
      {"skill": SKILL_TOP_LEVEL_NO_TOOLS}, "fail", "missing or empty 'allowed-tools'"),
     ("eval source in <name>-evals/", {"evals_dir": "demo-evals"}, "pass"),

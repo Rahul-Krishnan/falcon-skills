@@ -61,6 +61,8 @@ HOOK_TEST_GLOBS = ("test_*.sh", "test_*.py", "*.test.ts")
 
 KEY_RE = re.compile(r"^( *)([\w-]+):\s*(.*?)\s*$")
 SEQ_ITEM_RE = re.compile(r"^( *)-\s+(.*?)\s*$")
+# Bash(ls:*, cat:*) is read as one command pattern, so it matches neither command.
+GROUPED_BASH_RE = re.compile(r"Bash\([^)]*,")
 BLOCK_SCALARS = (">", "|", ">-", "|-", ">+", "|+")
 
 # Plugins are published from a live install, so paths that only exist on the author's
@@ -276,12 +278,18 @@ def check_skill_md(skill_dir, name, v):
             "decide whether to invoke this skill.",
         )
 
-    # Claude Code reads user-invocable, allowed-tools and argument-hint only at the top
-    # level; nested under metadata they are inert. The metadata form is still accepted
-    # so plugins written to the generic Agent Skills spec keep validating.
-    if "user-invocable" not in fields and "metadata.user-invocable" not in fields:
+    for field in ("user-invocable", "allowed-tools", "argument-hint"):
+        if f"metadata.{field}" in fields:
+            v.add(skill_md, f"'{field}' is under 'metadata', where Claude Code ignores it; move it to the top level")
+    if "user-invocable" not in fields:
         v.add(skill_md, "frontmatter missing 'user-invocable'")
-    if not fields.get("allowed-tools") and not fields.get("metadata.allowed-tools"):
+    if GROUPED_BASH_RE.search(fields.get("allowed-tools", "")):
+        v.add(
+            skill_md,
+            "'allowed-tools' groups several commands in one Bash rule, which approves "
+            "none of them; write one rule per command, eg Bash(ls:*), Bash(cat:*)",
+        )
+    if not fields.get("allowed-tools"):
         v.add(
             skill_md,
             "frontmatter missing or empty 'allowed-tools'; without it the "

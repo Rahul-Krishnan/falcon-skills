@@ -3,6 +3,7 @@
 
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -230,6 +231,79 @@ class HindsightConfigTest(unittest.TestCase):
         result = self.run_script("collect", "--out-dir", str(self.root / "nowhere"))
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("Traceback", result.stderr)
+
+    # count
+
+    def count(self):
+        result = self.run_script("count")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_count_without_any_sessions_is_zero(self):
+        self.assertEqual(self.count(), {"transcripts": 0, "fingerprints": 0})
+
+    def test_count_leaves_out_subagent_transcripts_and_other_files(self):
+        for name in ("a/1.jsonl", "a/2.jsonl", "b/3.jsonl", "a/1/subagents/4.jsonl", "a/notes.md"):
+            self.write(f"home/.claude/projects/{name}")
+        self.write("home/.claude/hindsight/fingerprints/1.json")
+        self.write("home/.claude/hindsight/last-retro.json")
+        self.assertEqual(self.count(), {"transcripts": 3, "fingerprints": 1})
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read every directory")
+    def test_count_fails_on_a_directory_it_cannot_read(self):
+        for name in ("projects/a", "projects", "hindsight/fingerprints"):
+            with self.subTest(name):
+                self.write(f"home/.claude/{name}/1.jsonl")
+                blocked = self.home / ".claude" / name
+                blocked.chmod(0)
+                try:
+                    result = self.run_script("count")
+                finally:
+                    blocked.chmod(0o700)
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn("count failed", result.stderr)
+
+    # new-run and latest-run
+
+    def run_command(self, command, session="s1"):
+        result = self.run_script(command, session, "--state-dir", str(self.out))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def start_run(self, session="s1", **steps):
+        state = Path(self.run_command("new-run", session)) / "state.json"
+        state.write_text(json.dumps({"steps": steps}))
+        return str(state)
+
+    def test_a_run_folder_is_new_and_private(self):
+        first, second = (Path(self.run_command("new-run")) for _ in range(2))
+        self.assertNotEqual(first, second)
+        self.assertEqual(stat.S_IMODE(first.stat().st_mode), 0o700)
+
+    def test_latest_run_is_the_newest_one_in_the_session(self):
+        self.assertEqual(self.run_command("latest-run"), "")
+        self.start_run(phase0="pending")
+        newest = self.start_run(phase0="done", phase1="in_progress")
+        self.start_run("s2", phase0="pending")
+        self.assertEqual(self.run_command("latest-run"), newest)
+
+    def test_an_abandoned_run_is_not_returned_after_a_finished_one(self):
+        self.start_run(phase0="pending")
+        self.start_run(phase0="done", phase1="skipped")
+        self.assertEqual(self.run_command("latest-run"), "")
+
+    def test_latest_run_includes_a_state_file_cut_off_mid_write(self):
+        state = self.start_run()
+        Path(state).write_text('{"steps": {"pha')
+        self.assertEqual(self.run_command("latest-run"), state)
+
+    def test_a_value_that_is_not_a_session_id_is_rejected(self):
+        for command in ("new-run", "latest-run"):
+            for session in ("", "*", "../s1", "${CLAUDE_SESSION_ID}"):
+                with self.subTest(command=command, session=session):
+                    result = self.run_script(command, session, "--state-dir", str(self.out))
+                    self.assertEqual(result.returncode, 1)
+        self.assertEqual(list(self.out.iterdir()), [])
 
 
 if __name__ == "__main__":

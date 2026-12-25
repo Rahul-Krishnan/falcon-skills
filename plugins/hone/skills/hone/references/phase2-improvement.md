@@ -37,7 +37,7 @@ write, snapshot the exact edit target using the existing guard:
 python3 "$HONE_DIR/scripts/check_scope.py" --artifact "$EDIT_PATH" --type "$ARTIFACT_TYPE" --manifest "$RUN_DIR/scope.json" --snapshot --json
 ```
 
-Resolve `HONE_DIR` from the host-injected or discovered hone directory. Set
+`HONE_DIR` is the directory given under Run record in SKILL.md. Set
 `EDIT_PATH` to maintained source. The guard derives its watch root and artifact
 scope separately; report `root_fallback` as narrowed coverage.
 
