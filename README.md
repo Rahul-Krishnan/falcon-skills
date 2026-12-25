@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships eleven plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, **wrap-up-nudge**, and **session-activity-monitor**.
+A small marketplace of practical Claude Code skills and hooks. Ships twelve plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, **wrap-up-nudge**, **session-activity-monitor**, and **unslop-talk**.
 
 ## Quick Start
 
@@ -19,6 +19,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install time-tick@falcon-skills
 /plugin install wrap-up-nudge@falcon-skills
 /plugin install session-activity-monitor@falcon-skills
+/plugin install unslop-talk@falcon-skills
 ```
 
 Then run them:
@@ -442,6 +443,37 @@ Nothing to run. Thresholds are environment variables: `ACTIVITY_WRITES_WARN` (6)
 - On Windows, calls that run in parallel can be missed.
 - Only tool calls that succeed are counted. A failed edit changed nothing, but repeated failing searches go unnoticed.
 - Counts are kept in the temp directory and do not carry across sessions. If they can't be saved, there are no nudges.
+- Needs `python3` on the PATH.
+
+
+## unslop-talk
+
+Checks each of Claude's replies for AI writing tells and tells Claude about them on your next prompt. The chat counterpart to unslop-code.
+
+### What it does
+
+- After a reply, matches it against a pattern list: em dashes, sycophantic openers, "delve" and its relatives, significance inflation, vague attribution, stacked hedges, "not just X but Y", filler phrases, and more.
+- Runs two checks a regex cannot: three or more short sentences in a row, and a stock dramatic closing line such as "That changes everything."
+- Ignores code fences, inline code and quoted (`>`) lines.
+- On your next prompt, hands Claude the list of what it tripped, each with its usual fix, so the following reply can drop the habit.
+- Sends at most one note every five minutes per session.
+
+### Usage
+
+Nothing to run. The feedback is one turn late on purpose: blocking a reply to have it rewritten would cost more than the habit does.
+
+The bundled list is `hooks/patterns.json`. To use your own, copy it to `~/.claude/unslop-talk-patterns.json` and edit that copy, or point `UNSLOP_TALK_PATTERNS` at any file of the same form, such as one you share with other tools. Your list replaces the bundled one, including the two built-in checks, which are its `staccato` and `mic-drop` entries. `UNSLOP_TALK_THROTTLE` sets the seconds between notes (default 300). A value that isn't a number falls back to the default.
+
+### When to use it
+
+- Claude's replies to you read like a press release and telling it once did not stick.
+
+### Limitations
+
+- The patterns are opinions. Some, like the em dash rule, are style choices, so trim the list to taste.
+- Regexes have no judgment. A literal use of a flagged word gets flagged too.
+- It corrects the next reply, not the one that tripped it.
+- Prompts you didn't type (loop iterations, scheduled tasks, background agents reporting back) also collect the note, so your own next prompt may get none.
 - Needs `python3` on the PATH.
 
 

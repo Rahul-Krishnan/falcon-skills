@@ -62,6 +62,11 @@
       "name": "session-activity-monitor",
       "source": "./plugins/session-activity-monitor",
       "description": "Nudge Claude when a session starts going in circles: one file rewritten over and over, search cascades, subagent sprawl, or an oversized transcript."
+    },
+    {
+      "name": "unslop-talk",
+      "source": "./plugins/unslop-talk",
+      "description": "Check Claude's replies for AI writing tells (em dashes, sycophancy, filler, mic-drop closers) and feed them back on the next prompt."
     }
   ]
 }

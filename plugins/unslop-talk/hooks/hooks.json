@@ -1,0 +1,27 @@
+{
+  "description": "Check each reply for AI writing tells and tell Claude about them on the next prompt",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/unslop_talk.py\" detect",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/unslop_talk.py\" inject",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "version": "1.0",
+  "source": "Adapted from blader/humanizer (after Wikipedia's 'Signs of AI writing') and the unslop skill in cursor/plugins (pstack), plus additions from use. Licences: THIRD_PARTY_NOTICES.md.",
+  "note": "Each entry has a `regex` or a `check`. `flags` is \"i\" for case-insensitive or \"\" for none. `check` names a check built into unslop_talk.py: \"staccato\" or \"mic-drop\". `fix` is sent to Claude with the name. `example` must trip its own entry; the tests check that. To use your own list, copy this file to ~/.claude/unslop-talk-patterns.json and edit it there.",
+  "patterns": [
+    {
+      "id": "em-dash",
+      "name": "Em dash or double hyphen",
+      "regex": "—| -- ",
+      "flags": "",
+      "fix": "Use commas, parentheses, or split the sentence.",
+      "example": "this — that, or even this -- that"
+    },
+    {
+      "id": "curly-quotes",
+      "name": "Curly quotation marks",
+      "regex": "[“”‘’]",
+      "flags": "",
+      "fix": "Replace with straight quotes.",
+      "example": "he said “hello” to her"
+    },
+    {
+      "id": "significance-inflation",
+      "name": "Significance / legacy inflation",
+      "regex": "\\b(a testament to|pivotal moment|rich tapestry|indelible mark|deeply rooted|stood the test of time|plays? a (?:vital|crucial|pivotal|key|significant) role|stands as a testament|setting the stage|ever-(?:evolving|changing) landscape)\\b",
+      "flags": "i",
+      "fix": "State what actually happened; cut the puffery.",
+      "example": "the release is a testament to careful design"
+    },
+    {
+      "id": "superficial-ing",
+      "name": "Superficial -ing analysis opener",
+      "regex": "(?:^|[.!?]\\s+|\\n\\s*)(Highlighting|Ensuring|Reflecting|Showcasing|Emphasizing|Underscoring|Demonstrating|Cementing|Solidifying)\\b",
+      "flags": "",
+      "fix": "Delete or replace with a concrete cause and source.",
+      "example": "Highlighting the gains across every team"
+    },
+    {
+      "id": "vague-attribution",
+      "name": "Vague attribution / weasel words",
+      "regex": "\\b(experts? (?:believe|say|agree|argue|note)|studies (?:suggest|show|indicate)|research suggests|industry (?:reports|experts) suggest|it is widely (?:believed|known|regarded)|many (?:believe|argue|consider))\\b",
+      "flags": "i",
+      "fix": "Name the source or delete the claim.",
+      "example": "experts believe the approach will scale"
+    },
+    {
+      "id": "promotional",
+      "name": "Promotional / advertisement language",
+      "regex": "\\b(nestled|breathtaking|must-(?:visit|see|try|have)|stunning|vibrant|renowned|world-class|state-of-the-art|cutting-edge)\\b",
+      "flags": "i",
+      "fix": "Use neutral, specific description.",
+      "example": "a breathtaking, world-class result"
+    },
+    {
+      "id": "ai-vocab",
+      "name": "Overused AI vocabulary",
+      "regex": "\\b(delv(?:e[sd]?|ing)|tapestry|underscore[sd] (?:the|how|why)|a myriad of|plethora|in the realm of|landscape of|navigating the)\\b",
+      "flags": "i",
+      "fix": "Pick the plain concrete word.",
+      "example": "let me delve into the realm of caching"
+    },
+    {
+      "id": "negative-parallelism",
+      "name": "Negation-assertion / negative parallelism (Not X. It's Y.)",
+      "regex": "(?:Not|It.s not) (?:an?|the|just|about) [^.!?]{2,30}\\.\\s*(?:It.s|That.s|This is) ",
+      "flags": "",
+      "fix": "State the positive claim directly without the setup.",
+      "example": "Not a bug. It's a feature here"
+    },
+    {
+      "id": "not-just-but",
+      "name": "'Not just X but Y' escalation",
+      "regex": "\\bnot (?:just|only|merely) [^.!?]{2,40}?,?\\s+(?:it.s |but )",
+      "flags": "i",
+      "fix": "Make the point once, directly.",
+      "example": "not just fast, it's elegant"
+    },
+    {
+      "id": "sycophancy",
+      "name": "Sycophantic / servile opener",
+      "regex": "\\b(?:(?:Great question|You.re absolutely right|Excellent point|I.d be happy to|Happy to help)\\b|(?:Certainly|Of course|Absolutely)!)",
+      "flags": "",
+      "fix": "Respond directly; skip the flattery.",
+      "example": "Great question, here is the answer"
+    },
+    {
+      "id": "chatbot-artifact",
+      "name": "Chatbot collaboration artifact",
+      "regex": "\\b(I hope this helps|Let me know if (?:you|there|I)|feel free to (?:reach out|ask)|Hope (?:that|this) helps)\\b",
+      "flags": "i",
+      "fix": "Remove; the help is the answer itself.",
+      "example": "I hope this helps, let me know if you need more"
+    },
+    {
+      "id": "cutoff-disclaimer",
+      "name": "Knowledge-cutoff disclaimer / speculative gap-filling",
+      "regex": "\\b(as of my (?:last )?(?:knowledge|training)|while specific details are limited|I don.?t have access to real-?time|based on (?:available|my) (?:information|data))\\b",
+      "flags": "i",
+      "fix": "Find the source or state the fact plainly.",
+      "example": "as of my last training data this was true"
+    },
+    {
+      "id": "unearned-profundity",
+      "name": "Unearned profundity",
+      "regex": "(Something shifted\\.|Everything changed\\.|And then it hit|That.s (?:the|when|where|what) (?:everything|it all|things?) (?:changed|shifted|clicked))",
+      "flags": "i",
+      "fix": "Cut the drama; say what concretely happened.",
+      "example": "Something shifted."
+    },
+    {
+      "id": "filler-phrase",
+      "name": "Filler phrase",
+      "regex": "\\b(in order to|due to the fact that|it is important to note that|it.s worth noting that|needless to say|at the end of the day|when it comes to)\\b",
+      "flags": "i",
+      "fix": "Cut or replace with the short form ('to', 'because').",
+      "example": "in order to ship faster we cut scope"
+    },
+    {
+      "id": "generic-conclusion",
+      "name": "Generic positive conclusion",
+      "regex": "\\b(the future (?:looks|is) bright|the possibilities are endless|only time will tell|the sky.?s the limit|a bright future ahead)\\b",
+      "flags": "i",
+      "fix": "State a specific plan or fact, or end without it.",
+      "example": "the future looks bright for this team"
+    },
+    {
+      "id": "hedging",
+      "name": "Excessive stacked hedging",
+      "regex": "\\b(might possibly|could potentially|may perhaps|it could be argued that it might)\\b",
+      "flags": "i",
+      "fix": "Use a single hedge ('may') or commit.",
+      "example": "this could potentially possibly work"
+    },
+    {
+      "id": "banned-buzzword",
+      "name": "AI buzzword",
+      "regex": "\\b(deep dive|synergize|circle back|game.?changing|leverage(?! ratio)|utilize|facilitate|seamless(?:ly)?|robust solution)\\b",
+      "flags": "i",
+      "fix": "Use the plain verb ('use', 'help') or cut.",
+      "example": "let's leverage the cache to facilitate speed"
+    },
+    {
+      "id": "honest-intensifier",
+      "name": "'Honest' / 'honestly' as an intensifier",
+      "regex": "\\b(honestly|to be honest|honest (?:case|answer|feedback|take|read|assessment|version|question|caveat|truth|summary|opinion))\\b",
+      "flags": "i",
+      "fix": "Cut the word; the sentence should stand without it. Literal honesty ('an honest mistake') is fine.",
+      "example": "Here's the honest answer: honestly, it needs work"
+    },
+    {
+      "id": "the-real-x",
+      "name": "'The real X' reveal (the real question, the real problem)",
+      "regex": "\\bthe real (?:question|problem|issue|answer|risk|work|test|story|reason|value|point|win|cost|constraint|bottleneck|lever|decision|blocker)\\b",
+      "flags": "i",
+      "fix": "State it directly: 'the question is', 'the problem is'. Keep 'real' only when contrasting with a fake or practice version.",
+      "example": "So the real question is how the cache gets invalidated"
+    },
+    {
+      "id": "three-things",
+      "name": "'Three things' announcement",
+      "regex": "\\bthree things\\b",
+      "flags": "i",
+      "fix": "Skip the announcement and give the list, or lead with the most important item.",
+      "example": "Three things broke along the way:"
+    },
+    {
+      "id": "its-worth",
+      "name": "'It's worth ...' filler",
+      "regex": "\\bit(?:.s| is) (?:also |probably |still |definitely )?worth (?!it\\b)[a-z]+",
+      "flags": "i",
+      "fix": "Give the instruction or the claim directly: 'fix it there too', not 'it's worth fixing there too'.",
+      "example": "it's worth fixing there too"
+    },
+    {
+      "id": "short-version",
+      "name": "'Short version' label",
+      "regex": "\\b(?:the )?short version\\b",
+      "flags": "i",
+      "fix": "Drop the label and lead with the answer.",
+      "example": "Short version: the tests pass"
+    },
+    {
+      "id": "quietly",
+      "name": "'Quietly' (and non-technical 'silently') as drama",
+      "regex": "\\bquietly\\b",
+      "flags": "i",
+      "fix": "Cut it, or say 'without anyone noticing' / 'without telling you'.",
+      "example": "the job quietly became the bottleneck"
+    },
+    {
+      "id": "staccato",
+      "name": "Staccato fragments (3+ short sentences in a row)",
+      "check": "staccato",
+      "fix": "Join them with commas or conjunctions.",
+      "example": "It was fast. It was small. It was safe."
+    },
+    {
+      "id": "mic-drop",
+      "name": "Mic-drop / manufactured punchline closing line",
+      "check": "mic-drop",
+      "fix": "Cut the line; end on the last piece of information.",
+      "example": "The retry loop had no backoff. That was the whole story."
+    }
+  ]
+}
