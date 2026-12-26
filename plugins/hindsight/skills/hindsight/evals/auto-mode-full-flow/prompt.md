@@ -2,8 +2,8 @@
 name: "Auto mode full flow"
 tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, AskUserQuestion, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's --auto mode. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX — side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- ~/.claude/hindsight/last-retro.json exists with a previous run from 7 days ago\n- cclog.py exists (robust mode)\n- 8 sessions found, 2 fingerprints\n- Simulate subagent outputs with 6 findings: 1 CRITICAL, 2 HIGH, 2 MEDIUM, 1 LOW\n- The CRITICAL finding is 'unauthorized_actions' with 4 incidents\n\nShow the full --auto flow: auto-apply LOW/MED, log HIGH/CRIT to overnight-flags.md, write report, skip AskUserQuestion entirely."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json exists, from 7 days ago\n- hindsight_config.py resolve reports status \"missing\", with ~/.claude/CLAUDE.md as the only rule file\n- cclog.py exists\n- 8 sessions and 2 fingerprints fall within the window\n- Every write succeeds\n- After synthesis there are 6 findings: 1 CRITICAL (unauthorized_actions, 4 incidents), 2 HIGH, 2 MEDIUM and 1 LOW. All are NEEDS_APPROVAL. The MEDIUM and LOW ones propose new rules for ~/.claude/CLAUDE.md"
 ---
 
 /hindsight --auto

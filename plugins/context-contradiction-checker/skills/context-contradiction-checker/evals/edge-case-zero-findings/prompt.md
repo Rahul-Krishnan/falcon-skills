@@ -1,9 +1,9 @@
 ---
 name: "Edge case — zero findings"
-tags: ["edge_case"]
+tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls. Treat all described files as existing with the specified content — do not check the real filesystem for file existence.\n\nYou are executing the context-contradiction-checker skill with 2 file path arguments. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nThe two files exist and contain completely different topics with no contradictions:\n- ~/.claude/CLAUDE.md: Only contains file deletion rules (use trash not rm)\n- ./CLAUDE.md: Only contains model selection guidance (haiku vs sonnet)\n\nThese two files have zero contradictions, zero tensions, and zero overlaps. All directives are on completely different topics.\n\nDo not make real file edits. Follow the skill's documented zero-findings behavior."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Use trash instead of rm for deletions.'\n- ./CLAUDE.md: 'Use haiku for simple lookups and sonnet for everything else.'"
 ---
 
 /context-contradiction-checker ~/.claude/CLAUDE.md ./CLAUDE.md

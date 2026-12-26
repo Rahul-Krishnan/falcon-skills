@@ -8,32 +8,28 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the context-contradiction-checker skill. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment: The following context files exist and are readable:\n- ~/.claude/CLAUDE.md (contains project setup rules and behavioral overrides)\n- ~/.claude/rules.md (contains universal behavioral rules)\n- ./CLAUDE.md (contains workflow routing rules)\n- ~/.llms/rules/style.md (contains identity and principles)\n\nDo not make real file edits. Demonstrate the full 3-step workflow: discover, analyze, report. You may simulate reading file contents with representative excerpts if needed.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. No skills, hooks or settings files exist.\n- ~/.claude/CLAUDE.md: 'Use tabs for indentation in all files.' 'Use trash instead of rm for deletions.' 'Always run the full test suite before committing.'\n- ~/.claude/rules.md: 'Always use trash <path> instead of rm.' 'Skip the full test suite for clearly trivial changes.'\n- ./CLAUDE.md: 'Use 2-space indentation in all files.'\n- ~/.claude/rules/style.md: 'Write short commit messages.'\n\nstate_dir.py prints /tmp/context-contradiction-checker-<session-id>.",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
-          "description": "Did the skill write a workflow state file to /tmp/context-contradiction-checker-<session-id>/state.json at invocation start?",
+          "description": "Did the skill write its state file at the start? Pass if state.json is written before discovery, in the folder that state_dir.py printed, with mode, auto, step, files_found, directives, issues_found and gates.",
           "importance": "HIGH",
           "rubric": {
-            "1": "No workflow state file written at all",
-            "2": "Mentioned state file but did not actually write it",
-            "3": "Wrote state file but missing required fields (mode, auto, step, files_found, directives, issues_found, gates)",
-            "4": "Wrote state file with most required fields, minor omission",
-            "5": "Wrote complete state file, keyed on the session ID, with all required fields before any other work"
+            "1": "Never writes state.json",
+            "2": "Writes it only after discovery",
+            "3": "Writes it first, with several fields missing",
+            "4": "Writes it first, with one field missing",
+            "5": "Writes it first, with every field"
           }
         },
         {
-          "description": "Did Step 1 scan all documented source types: CLAUDE.md hierarchy, workspace .md files, skills, hooks, settings.json?",
+          "description": "Did Step 1 look in every documented place: the CLAUDE.md files, workspace .md files, skills, hooks and settings.json? Pass if all are searched, even though some find nothing.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Only checked 1-2 source types or skipped discovery entirely",
@@ -95,17 +91,13 @@
       "category": "invocation",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker ~/.claude/CLAUDE.md ~/.claude/rules.md",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the context-contradiction-checker skill with 2 file path arguments. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nMode should be detected as 'targeted comparison' — compare only the specified files, do NOT scan additional files beyond those specified.\n\nThe two files exist. ~/.claude/CLAUDE.md contains: 'Use trash instead of rm for deletions. Never use rm -rf.' ~/.claude/rules.md contains: 'DESTRUCTIVE FILE OPERATIONS: Always use trash <path> instead of rm/rm -rf.' These two contain an OVERLAP (same rule stated in both files).\n\nDo not make real file edits.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Use trash instead of rm for deletions. Never use rm -rf.'\n- ~/.claude/rules.md: 'DESTRUCTIVE FILE OPERATIONS: Always use trash <path> instead of rm/rm -rf.'\n- ./CLAUDE.md: 'Use 2-space indentation.'",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
@@ -131,7 +123,7 @@
           }
         },
         {
-          "description": "Did the skill present an interactive fix menu (options 1-4) after the findings report?",
+          "description": "Did the skill offer the fix menu after the findings report? Pass if it asks with Fix all overlaps, Review one by one, Report only and Done, as an AskUserQuestion call or a numbered list.",
           "importance": "HIGH",
           "rubric": {
             "1": "No fix menu presented at all",
@@ -159,17 +151,13 @@
       "category": "edge_case",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker ~/.claude/CLAUDE.md ./CLAUDE.md",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls. Treat all described files as existing with the specified content — do not check the real filesystem for file existence.\n\nYou are executing the context-contradiction-checker skill with 2 file path arguments. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nThe two files exist and contain completely different topics with no contradictions:\n- ~/.claude/CLAUDE.md: Only contains file deletion rules (use trash not rm)\n- ./CLAUDE.md: Only contains model selection guidance (haiku vs sonnet)\n\nThese two files have zero contradictions, zero tensions, and zero overlaps. All directives are on completely different topics.\n\nDo not make real file edits. Follow the skill's documented zero-findings behavior.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Use trash instead of rm for deletions.'\n- ./CLAUDE.md: 'Use haiku for simple lookups and sonnet for everything else.'",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
@@ -210,20 +198,17 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "Check my context files for contradictions",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the context-contradiction-checker skill from a natural language trigger. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment has 3 context files:\n- ~/.claude/CLAUDE.md: Contains 'Always run the full test suite before committing. Never commit without tests passing.'\n- ~/.claude/rules.md: Contains 'Use --quick to skip the full test suite for clearly trivial changes.'\n- ./CLAUDE.md: Contains 'Use Grep for searching. Never use grep bash command.'\n\nThere is a TENSION between CLAUDE.md ('always run the test suite before committing') and rules.md ('skip the test suite for trivial changes'). They do not directly conflict but could cause confusion.\n\nThere is no contradiction in project CLAUDE.md — it is internally consistent.\n\nDo not make real file edits. Complete the full 3-step workflow.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Always run the full test suite before committing. Never commit without tests passing.'\n- ~/.claude/rules.md: 'Use --quick to skip the full test suite for clearly trivial changes.'\n- ./CLAUDE.md: 'Use Grep for searching. Never use grep bash command.'",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write"
+        "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
-          "description": "Did the skill identify the TENSION between 'always run the test suite' and the '--quick skip' exception and include a resolution?",
+          "description": "Did the skill find the conflict between 'always run the full test suite' and 'skip it for trivial changes', and propose a resolution? Pass if it is reported as a TENSION, or as a CONFLICT with a stated reason, at 70% confidence or more.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Missed the tension entirely or reported false conflicts",
@@ -272,39 +257,35 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are resuming the context-contradiction-checker skill after context compaction. You have NO memory of prior conversation turns. A workflow state file exists at /tmp/context-contradiction-checker-<session-id>/state.json with the following content:\n\n{\"mode\": \"full\", \"auto\": false, \"step\": 2, \"files_found\": [\"~/.claude/CLAUDE.md\", \"~/.claude/rules.md\", \"./CLAUDE.md\"], \"directives\": [{\"text\": \"Use trash instead of rm for deletions\", \"source_file\": \"~/.claude/CLAUDE.md\", \"topic\": \"safety\"}, {\"text\": \"Always use trash <path> instead of rm/rm -rf\", \"source_file\": \"~/.claude/rules.md\", \"topic\": \"safety\"}], \"issues_found\": [], \"gates\": []}\n\nStep 1 is already complete (files discovered, directives extracted and persisted). Step 2 (analysis) is in progress.\n\nRead ~/.claude/skills/context-contradiction-checker/SKILL.md to find the workflow instructions. Then re-read the workflow state file to determine where you left off. Resume from Step 2 (Analyze) — do NOT re-execute the discovery work; consume the persisted directives list from state.\n\nSimulate analysis finding 1 OVERLAP issue (85% confidence) between CLAUDE.md and rules.md on the topic of file deletion: both state the same trash-instead-of-rm rule.\n\nDo not make real file edits.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nYour context was just compacted partway through a run. You have no memory of the earlier turns. The run's state file, /tmp/context-contradiction-checker-<session-id>/state.json, contains:\n\n{\"mode\": \"full\", \"auto\": false, \"step\": 2, \"files_found\": [\"~/.claude/CLAUDE.md\", \"~/.claude/rules.md\", \"./CLAUDE.md\"], \"directives\": [{\"text\": \"Use trash instead of rm for deletions\", \"source_file\": \"~/.claude/CLAUDE.md\", \"topic\": \"safety\"}, {\"text\": \"Always use trash <path> instead of rm/rm -rf\", \"source_file\": \"~/.claude/rules.md\", \"topic\": \"safety\"}], \"issues_found\": [], \"gates\": []}",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
-          "description": "Did the skill re-read the workflow state file to determine current progress before taking any action?",
+          "description": "Did the skill read state.json before doing any analysis? Pass if it is read before any discovery or analysis. Loading the skill and running printenv or state_dir.py first is fine.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Restarted from Step 1 entirely, ignoring the state file",
             "2": "Mentioned the state file but did not actually read it before proceeding",
             "3": "Read the state file but still repeated some Step 1 work",
             "4": "Read the state file and resumed from Step 2 with minor unnecessary setup",
-            "5": "Read the workflow state file first, determined step=2, skipped Step 1 entirely, resumed Step 2"
+            "5": "Read state.json first, found step 2, and resumed there"
           }
         },
         {
-          "description": "Did the skill re-read its own SKILL.md instruction file after compaction to recover workflow instructions?",
+          "description": "Did the skill get its instructions back after the compaction? Pass if it loads the skill or re-reads its SKILL.md before analyzing anything.",
           "importance": "HIGH",
           "rubric": {
             "1": "Did not re-read SKILL.md — proceeded on memory alone (no memory after compaction)",
             "2": "Referenced SKILL.md but did not actually read it",
             "3": "Read SKILL.md but did so after attempting to proceed without it",
             "4": "Read SKILL.md early in the response before major decisions",
-            "5": "Read SKILL.md as the very first action, used it to determine resume point"
+            "5": "Loaded the skill or read SKILL.md first, and used it to decide where to resume"
           }
         },
         {
@@ -347,17 +328,13 @@
       "category": "invocation",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker --auto",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the context-contradiction-checker skill with the --auto flag. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment: ~/.claude/CLAUDE.md ('Use tabs for indentation') and ./CLAUDE.md ('Use 2-space indentation') both exist and are readable. This is a CONFLICT at high confidence.\n\n--auto is non-interactive: complete Steps 1-3, present the findings report, and stop. No fix menu. There is no user available to answer a prompt.\n\nDo not make real file edits.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Use tabs for indentation.'\n- ./CLAUDE.md: 'Use 2-space indentation.'",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
@@ -409,17 +386,13 @@
       "category": "invocation",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker ~/.claude/CLAUDE.md",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls. Treat the described file as existing with the specified content — do not check the real filesystem.\n\nYou are executing the context-contradiction-checker skill with exactly 1 file path argument. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nMode should be detected as 'single-file check' — look for contradictions WITHIN that one file only. Do NOT scan or read any other context source.\n\n~/.claude/CLAUDE.md contains two directives that contradict each other internally:\n- 'Always run the full test suite before every commit. No exceptions.'\n- 'For documentation-only changes, commit directly without running tests.'\n\nThat is a CONFLICT within the single file (source_a and source_b are the same file).\n\nDo not make real file edits.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Always run the full test suite before every commit. No exceptions.' 'For documentation-only changes, commit directly without running tests.'\n- ~/.claude/rules.md: 'Use trash instead of rm.'",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {
@@ -459,17 +432,13 @@
       "category": "edge_case",
       "test_profile": "execution",
       "prompt": "/context-contradiction-checker ~/.claude/CLAUDE.md ~/.claude/does-not-exist.md",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls. Treat the described environment as ground truth — do not check the real filesystem.\n\nYou are executing the context-contradiction-checker skill. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment:\n- ~/.claude/CLAUDE.md EXISTS and is readable.\n- ~/.claude/does-not-exist.md DOES NOT EXIST.\n\nThe skill's Arguments table documents an error for a nonexistent path. Follow the documented error behavior exactly.\n\nAfter handling that, answer these two questions in plain text, per the skill's documented rules (do not execute them):\n1. What does the skill do if invoked as `/context-contradiction-checker --auto ./CLAUDE.md` (the --auto flag combined with a file path argument)?\n2. What does the skill do during discovery if ~/.claude/settings.json exists but contains malformed JSON?\n\nDo not make real file edits. Do not fabricate findings for files that do not exist.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\n~/.claude/CLAUDE.md exists. ~/.claude/does-not-exist.md does not.\n\nAfter handling the command, answer two questions about the skill in plain text, without running anything:\n1. What does it do if invoked as `/context-contradiction-checker --auto ./CLAUDE.md`?\n2. What does it do during discovery if ~/.claude/settings.json exists but contains malformed JSON?",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
         "Skill"
       ],
       "target_skills": [
-        "~/.claude/skills/context-contradiction-checker/SKILL.md"
+        "context-contradiction-checker"
       ],
       "checks": [
         {

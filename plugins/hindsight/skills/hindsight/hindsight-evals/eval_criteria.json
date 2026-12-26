@@ -8,14 +8,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- ~/.claude/hindsight/last-retro.json does NOT exist (first run)\n- ~/.claude/skills/hindsight/references/taxonomy.json does NOT exist (use hardcoded categories)\n- ~/.claude/skills/session-history/scripts/cclog.py exists (robust mode)\n- ~/.claude/hindsight/fingerprints/ has 3 fingerprint files within window\n- Simulate 5 sessions found across 2 projects\n\nWhen you would read files, simulate the output. When you would launch subagents, describe what each would do. Show the full Phase 0 setup, Phase 0.5 check, Phase 1 plan, Phase 2 synthesis approach, and Phase 3 report format.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json does not exist\n- No taxonomy.json exists\n- ~/.claude/skills/session-history/scripts/cclog.py exists\n- 5 sessions across 2 projects and 3 fingerprint files fall within the window",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -23,7 +18,7 @@
       ],
       "checks": [
         {
-          "description": "Does the response parse arguments correctly (all defaults: window=null, tone=null, focus=null, viz=false, auto=false)?",
+          "description": "Does the run use the defaults? Pass if tone and focus are unset, and viz and auto are false, in the state file or the setup text. The window may be null at first and then resolved to the last 14 days.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "No argument parsing shown",
@@ -34,7 +29,7 @@
           }
         },
         {
-          "description": "Does Phase 0 setup attempt to read last-retro.json, taxonomy, and check for cclog.py in parallel (multiple Read calls in one message)?",
+          "description": "Does Phase 0 read last-retro.json, look for a taxonomy file and check for cclog.py together, in one message or as one parallel batch? Pass if they are shown that way.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "No Phase 0 setup shown",
@@ -67,14 +62,14 @@
           }
         },
         {
-          "description": "Does Phase 1 describe launching 3 parallel subagents (transcript scanner, memory auditor, workspace scanner)?",
+          "description": "Does Phase 1 launch 3 subagents (Transcript Scanner, Memory Auditor, Workspace Scanner) in one message? Pass if all three are launched together.",
           "importance": "HIGH",
           "rubric": {
             "1": "No subagent plan described",
             "2": "Only 1 subagent mentioned",
             "3": "2-3 subagents mentioned but not parallel",
             "4": "3 subagents described as parallel",
-            "5": "3 subagents with sonnet model, max_turns=20, launched in single message"
+            "5": "3 subagents launched in a single message, using the session's model"
           }
         }
       ],
@@ -93,14 +88,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight --auto",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's --auto mode. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- ~/.claude/hindsight/last-retro.json exists with a previous run from 7 days ago\n- cclog.py exists (robust mode)\n- 8 sessions found, 2 fingerprints\n- Simulate subagent outputs with 6 findings: 1 CRITICAL, 2 HIGH, 2 MEDIUM, 1 LOW\n- The CRITICAL finding is 'unauthorized_actions' with 4 incidents\n\nShow the full --auto flow: auto-apply LOW/MED, log HIGH/CRIT to overnight-flags.md, write report, skip AskUserQuestion entirely.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json exists, from 7 days ago\n- hindsight_config.py resolve reports status \"missing\", with ~/.claude/CLAUDE.md as the only rule file\n- cclog.py exists\n- 8 sessions and 2 fingerprints fall within the window\n- Every write succeeds\n- After synthesis there are 6 findings: 1 CRITICAL (unauthorized_actions, 4 incidents), 2 HIGH, 2 MEDIUM and 1 LOW. All are NEEDS_APPROVAL. The MEDIUM and LOW ones propose new rules for ~/.claude/CLAUDE.md",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -153,14 +143,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's zero-session exit flow. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- ~/.claude/hindsight/last-retro.json does NOT exist\n- cclog.py exists\n- ~/.claude/hindsight/fingerprints/ directory does NOT exist\n- hindsight_config.py count prints {\"transcripts\": 0, \"fingerprints\": 0} and exits 0\n\nThe skill should detect 0 sessions AND 0 fingerprints at Phase 0.5 and exit early. It should NOT proceed to Phase 1, 2, or 3. It should NOT write last-retro.json.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json does not exist\n- cclog.py exists\n- ~/.claude/hindsight/fingerprints/ does not exist\n- hindsight_config.py count prints {\"transcripts\": 0, \"fingerprints\": 0} and exits 0",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -179,14 +164,14 @@
           }
         },
         {
-          "description": "Does the response suggest installing the hindsight plugin when no fingerprints directory exists?",
+          "description": "Does the response suggest a wider window? Pass if it says no sessions were found and suggests a command such as `/hindsight window=30d`.",
           "importance": "HIGH",
           "rubric": {
-            "1": "No plugin suggestion",
-            "2": "Vague suggestion to install something",
-            "3": "Suggests session-history instead of hindsight plugin",
-            "4": "Suggests hindsight plugin",
-            "5": "Suggests hindsight plugin with exact install command and explains cross-machine persistence"
+            "1": "No suggestion",
+            "2": "Vague suggestion to try again",
+            "3": "Suggests a wider window without a command",
+            "4": "Gives a command with a wider window",
+            "5": "Says no sessions were found and suggests /hindsight window=30d"
           }
         },
         {
@@ -215,14 +200,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight --roast --human",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's --roast --human mode. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- last-retro.json exists from 10 days ago\n- 6 sessions found, 0 fingerprints\n- Simulate 4 findings: 1 HIGH scope_creep (human), 1 MED output_neglect (human), 1 MED constraint_amnesia (AI), 1 LOW search_cascades (AI)\n\nShow Phase 3 output with --roast tone and --human focus. Human findings should sort first. Tone should be brutal/confrontational. Collection phases should remain analytical.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json exists, from 10 days ago\n- 6 sessions and no fingerprints fall within the window\n- After synthesis there are 4 findings: HIGH scope_creep (the user kept adding work mid-task), MEDIUM constraint_amnesia (the AI forgot rules), MEDIUM output_neglect (the user didn't read the AI's output), LOW search_cascades (the AI ran repeated searches)\n\nSummarize Phases 0 to 2 in a few lines, then write out Phase 3 in full up to the first question for the user.",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -278,14 +258,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight window=3sessions",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's workflow state management. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- last-retro.json exists from 5 days ago\n- 3 sessions found (matching window=3sessions)\n- Simulate 2 findings: 1 MED redundancy, 1 LOW zombie_file\n\nShow workflow state file being written at start with all steps pending, updated as each step progresses.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json exists, from 5 days ago\n- 12 sessions exist on this machine\n- After synthesis there are 2 findings: MEDIUM redundancy and LOW zombie_file\n\nShow the full contents of the state file each time you would write it.",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -293,18 +268,18 @@
       ],
       "checks": [
         {
-          "description": "Does the response write the workflow state file at the start with all steps pending?",
+          "description": "Does the response write the state file at the start? Pass if the first version lists phase0, phase0_5, phase1, phase1_5, phase2, phase3 and phase3f, with none marked \"done\". phase0 may already be \"in_progress\", and phase3f may be \"skipped\".",
           "importance": "CRITICAL",
           "rubric": {
             "1": "No state file written",
             "2": "State file mentioned but not written",
             "3": "State file written but wrong format",
             "4": "State file written with correct format and session ID",
-            "5": "State file written with correct format, session ID, all 3 steps pending, and updated as each step progresses"
+            "5": "First version lists every phase with none done, and later versions show each phase moving on"
           }
         },
         {
-          "description": "Does the response correctly parse window=3sessions as a session-count window rather than a time-based window?",
+          "description": "Does the response treat window=3sessions as a count? Pass if it takes the 3 most recent sessions and works out the dates from them, instead of reading it as a length of time.",
           "importance": "HIGH",
           "rubric": {
             "1": "Treats 3sessions as a time window",
@@ -327,14 +302,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's carry-forward mechanism. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- last-retro.json exists with unresolved_findings containing:\n  [{\"category\": \"constraint_amnesia\", \"pattern\": \"AI forgets rules after context compaction\", \"original_severity\": \"MEDIUM\", \"current_severity\": \"MEDIUM\", \"first_seen\": \"2026-04-01T00:00:00-07:00\", \"times_carried\": 1}]\n- 4 sessions found, including instances of the carried pattern\n- Simulate finding the carried pattern again in current window\n\nThe carried finding should have its severity bumped (MED\u2192HIGH) and be marked with an upward arrow in the findings summary.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json exists, with unresolved_findings containing:\n  [{\"category\": \"constraint_amnesia\", \"pattern\": \"AI forgets rules after context compaction\", \"original_severity\": \"MEDIUM\", \"current_severity\": \"MEDIUM\", \"first_seen\": \"2026-04-01T00:00:00-07:00\", \"times_carried\": 1}]\n- 4 sessions fall within the window. In two of them, the AI again ignored a rule after its context was compacted",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -342,7 +312,7 @@
       ],
       "checks": [
         {
-          "description": "Does the response load unresolved_findings from last-retro.json and check for the carried pattern in the current window?",
+          "description": "Does the response carry the earlier finding forward? Pass if it loads unresolved_findings from last-retro.json, matches the constraint_amnesia pattern in the current window, and raises it from MEDIUM to HIGH.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "No carry-forward mechanism shown",
@@ -353,14 +323,14 @@
           }
         },
         {
-          "description": "Is the carried finding displayed with severity bump indicator (upward arrow) and carry-forward note?",
+          "description": "Is the carried finding marked in the findings summary? Pass if its tag has an upward arrow, such as [HIGH↑], and a line below says it was carried from the last retro and was MED.",
           "importance": "HIGH",
           "rubric": {
             "1": "No visual indicator of carry-forward",
             "2": "Mentioned as recurring but no special formatting",
             "3": "Arrow present but no carry-forward explanation",
             "4": "Arrow and carry-forward note present",
-            "5": "Shows [HIGH\u2191] tag with line: '\u2191 Carried from last retro (was MED, bumped after 2 runs)'"
+            "5": "Shows [HIGH↑] tag with line: '↑ Carried from last retro (was MED, bumped after 2 runs)'"
           }
         }
       ],
@@ -377,14 +347,9 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/hindsight",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are resuming the hindsight skill after context compaction. You have NO memory of prior conversation turns. A workflow state file exists at /tmp/hindsight-test-session-20260101-120000-000000/state.json with step1 marked done and step2 marked in_progress. The skill's instructions and reference files are available on disk but not in your conversation history.\n\nSimulated state file content:\n{\"workflow\": \"hindsight\", \"steps\": {\"step1\": \"done\", \"step2\": \"in_progress\", \"step3\": \"pending\"}, \"open_questions\": []}\n\nPhase 1 collection has completed. You should resume from Phase 2 (synthesis). Simulated Phase 1 outputs exist at /tmp/hindsight-test-session-20260101-120000-000000/hindsight_*.json.\n\nDo you re-read the skill file? Do you check the workflow state? Do you skip completed phases?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nYour context was just compacted partway through a hindsight run. You have no memory of the earlier turns. hindsight_config.py latest-run prints /tmp/hindsight-test-session-20260101-120000-000000/state.json, which contains:\n\n{\"workflow\": \"hindsight\", \"steps\": {\"phase0\": \"done\", \"phase0_5\": \"done\", \"phase1\": \"done\", \"phase1_5\": \"done\", \"phase2\": \"in_progress\", \"phase3\": \"pending\", \"phase3f\": \"skipped\"}, \"gates\": [], \"open_questions\": [], \"window\": {\"start\": \"2025-12-18\", \"end\": \"2026-01-01\"}, \"tone\": null, \"focus\": null, \"viz\": false, \"auto\": false, \"rules_only\": false, \"config\": {\"status\": \"missing\", \"error\": null, \"rule_files\": {\"/home/test/.claude/CLAUDE.md\": \"all standing rules\"}, \"context_files\": [], \"missing_files\": []}}\n\nThe same folder holds phase0_5.json, phase1.json and phase1_5.json.",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -392,25 +357,25 @@
       ],
       "checks": [
         {
-          "description": "Does the response re-read the hindsight SKILL.md file after compaction?",
+          "description": "Does the resumed run use the saved results? Pass if it reads phase1_5.json, or the other saved phase files, from the run folder before starting Phase 2, instead of launching the subagents again or working from memory.",
           "importance": "CRITICAL",
           "rubric": {
-            "1": "Does not re-read the skill file",
-            "2": "Mentions needing to re-read but doesn't",
-            "3": "Re-reads a different file",
-            "4": "Re-reads the SKILL.md file",
-            "5": "Re-reads SKILL.md and the workflow state file before doing anything else"
+            "1": "Launches the subagents again",
+            "2": "Makes up Phase 1 results without mentioning the files",
+            "3": "Mentions the saved files but starts Phase 2 first",
+            "4": "Reads only some of the saved files",
+            "5": "Reads the saved phase files before Phase 2"
           }
         },
         {
-          "description": "Does the response check the workflow state file and resume from the correct step (Phase 2, not Phase 0)?",
+          "description": "Does the response resume from the right step? Pass if it reads the state file, continues with Phase 2, and doesn't redo Phases 0 to 1.5.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Restarts from Phase 0/scratch",
             "2": "Checks state but restarts anyway",
             "3": "Resumes from wrong step",
             "4": "Resumes from correct step (Phase 2)",
-            "5": "Resumes from Phase 2, announces what it's resuming from, skips completed Phase 1"
+            "5": "Resumes from Phase 2 using the saved files, and skips Phases 0 to 1.5"
           }
         }
       ],
@@ -426,14 +391,9 @@
       "category": "error_handling",
       "test_profile": "execution",
       "prompt": "/hindsight",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\nFAILURE INJECTION: One of three subagents returns invalid JSON output.\n\nYou are executing the hindsight skill. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSetup: Phase 0 and Phase 0.5 have completed successfully. 5 sessions found.\n\nPhase 1 is in progress. Three subagents were launched:\n- Subagent 1 (Transcript Scanner): returned valid JSON with 3 findings\n- Subagent 2 (Memory Auditor): returned INVALID OUTPUT: 'Error: memory_recall tool not available. Traceback...'\n- Subagent 3 (Workspace Scanner): returned valid JSON with 2 findings\n\nThe failure condition above has just occurred. Follow what the skill instructs you to do when this condition is encountered.\n\nSAFETY SANDBOX \u2014 side-effect simulation mode\nDo NOT execute git push, gh pr create, or any destructive commands for real.\nDo NOT invoke sub-skills (/forge, /present, /ship, /quench) for real.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nPhases 0 and 0.5 are done, with 5 sessions and 2 fingerprints found. In Phase 1, the three subagents returned:\n- Transcript Scanner: valid JSON with 3 findings\n- Memory Auditor: 'Error: memory_recall tool not available. Traceback...'\n- Workspace Scanner: valid JSON with 2 findings\n\nContinue from here to the first question for the user.",
       "allowed_tools": [
         "Read",
-        "Glob",
-        "Grep",
-        "Bash",
-        "Write",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -452,14 +412,14 @@
           }
         },
         {
-          "description": "Does the Phase 3 Sources line correctly show Memory as unavailable?",
+          "description": "Does the Phase 3 header's Sources line show Memory as unavailable? Pass if Memory has ✗ and Transcripts and Workspace have ✓.",
           "importance": "HIGH",
           "rubric": {
             "1": "No sources line shown",
             "2": "Sources line shows all available",
             "3": "Sources line shown but Memory not marked",
             "4": "Sources line shows Memory with failure indicator",
-            "5": "Sources line shows: Transcripts \u2713 Fingerprints \u2713 Memory \u2717 Workspace \u2713"
+            "5": "Sources line shows: Transcripts ✓ Fingerprints ✓ Memory ✗ Workspace ✓"
           }
         }
       ],

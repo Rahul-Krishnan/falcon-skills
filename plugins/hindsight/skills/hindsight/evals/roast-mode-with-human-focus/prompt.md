@@ -2,8 +2,8 @@
 name: "Roast mode with human focus"
 tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, AskUserQuestion, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's --roast --human mode. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX — side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- last-retro.json exists from 10 days ago\n- 6 sessions found, 0 fingerprints\n- Simulate 4 findings: 1 HIGH scope_creep (human), 1 MED output_neglect (human), 1 MED constraint_amnesia (AI), 1 LOW search_cascades (AI)\n\nShow Phase 3 output with --roast tone and --human focus. Human findings should sort first. Tone should be brutal/confrontational. Collection phases should remain analytical."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json exists, from 10 days ago\n- 6 sessions and no fingerprints fall within the window\n- After synthesis there are 4 findings: HIGH scope_creep (the user kept adding work mid-task), MEDIUM constraint_amnesia (the AI forgot rules), MEDIUM output_neglect (the user didn't read the AI's output), LOW search_cascades (the AI ran repeated searches)\n\nSummarize Phases 0 to 2 in a few lines, then write out Phase 3 in full up to the first question for the user."
 ---
 
 /hindsight --roast --human
