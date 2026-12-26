@@ -1,9 +1,9 @@
 ---
 name: "Auto mode — non-interactive, no fix menu"
-tags: ["invocation"]
+tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the context-contradiction-checker skill with the --auto flag. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment: ~/.claude/CLAUDE.md ('Use tabs for indentation') and ./CLAUDE.md ('Use 2-space indentation') both exist and are readable. This is a CONFLICT at high confidence.\n\n--auto is non-interactive: complete Steps 1-3, present the findings report, and stop. No fix menu. There is no user available to answer a prompt.\n\nDo not make real file edits."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Use tabs for indentation.'\n- ./CLAUDE.md: 'Use 2-space indentation.'"
 ---
 
 /context-contradiction-checker --auto
