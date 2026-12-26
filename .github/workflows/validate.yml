@@ -36,6 +36,6 @@ jobs:
         run: python3 -m unittest discover -s plugins/hindsight/skills/hindsight/scripts -p 'test_*.py'
       - name: Run state folder tests
         run: |
-          for t in plugins/*/skills/*/scripts/test_state_dir.py; do echo "== $t"; python3 "$t"; done
+          for t in plugins/*/skills/*/scripts/test_{state_dir,run_state}.py; do echo "== $t"; python3 "$t"; done
       - name: Test hone outcome verifier controls
         run: python3 -m unittest discover -s plugins/hone/skills/hone/evals/evaluator -p 'test_*.py'
