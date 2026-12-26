@@ -1,7 +1,7 @@
 {
   "name": "unslop-code",
   "description": "Detect and roast AI code slop. Finds tutorial comments, vacuous tests, abstraction inflation, and chatbot bleed in your code, then fixes what you approve and verifies behavior held.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": {
     "name": "Rahul Krishnan"
   },

@@ -3,7 +3,7 @@ name: unslop-code
 description: "Detect and roast AI code slop - redundant, unreadable, or unnecessarily complex code patterns. Focuses on stupid comments, sloppy tests, over-abstraction, and repetitive code that makes codebases painful to maintain. Do NOT use for security audits, performance profiling, architectural review, or linting — this skill only finds surface-level AI code quality issues."
 user-invocable: true
 argument-hint: "[files-or-dirs] [--auto|--auto-fix] [--review]"
-allowed-tools: 'Read, Glob, Grep, Edit, Write, AskUserQuestion, Bash(printenv CLAUDE_CODE_SESSION_ID), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/state_dir.py" *), Bash(git symbolic-ref refs/remotes/origin/HEAD), Bash(npm test:*), Bash(pnpm test:*), Bash(yarn test:*), Bash(pytest:*), Bash(go test:*), Bash(cargo test:*), Bash(tsc --noEmit:*), Bash(npx tsc --noEmit:*), Bash(ruff check:*), Bash(mypy:*)'
+allowed-tools: 'Read, Glob, Grep, Edit, Write, AskUserQuestion, Bash(printenv CLAUDE_CODE_SESSION_ID), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/run_state.py" *), Bash(git symbolic-ref refs/remotes/origin/HEAD), Bash(npm test:*), Bash(pnpm test:*), Bash(yarn test:*), Bash(pytest:*), Bash(go test:*), Bash(cargo test:*), Bash(tsc --noEmit:*), Bash(npx tsc --noEmit:*), Bash(ruff check:*), Bash(mypy:*)'
 ---
 
 # Unslop Code
@@ -29,6 +29,7 @@ When `--review` is set:
    - Otherwise, uncommitted changes if `git status --porcelain` is non-empty: `git diff HEAD` (plus untracked files, read whole).
    - Otherwise — the normal case, a cleanup already committed on a branch — `git diff <default-branch>...HEAD`. The three-dot form already means "diff against the merge base", so no explicit `git merge-base` call is needed. Resolve the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, falling back to `main`, then `master`.
    - Only if all of those come back empty: report "No cleanup found to review" and exit. Never fall through to the Step 1 "no uncommitted changes" prompt — review mode needs the pre-state (its first check is over-removal, and deleted lines exist only in the diff).
+   - Then check for other runs, as in [Workflow State](#workflow-state). One that shares a file may have left it half-edited.
 3. Inspect what the cleanup removed or rewrote and check specifically for:
    - **Over-removal:** deleted code that was actually used, not dead (verify before trusting a "dead code" deletion).
    - **Behavior drift:** a "simplification" that changed what the code does.
@@ -41,25 +42,33 @@ When `--review` is set:
 
 ## Workflow State
 
-At start, create this session's state folder:
+At start, create this run's state folder:
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/state_dir.py" <session-id>
+python3 "${CLAUDE_SKILL_DIR}/scripts/run_state.py" new <session-id>
 ```
-`<session-id>` is `${CLAUDE_SESSION_ID}`. If that still shows a variable, run exactly `printenv CLAUDE_CODE_SESSION_ID` and use its output. If the script's path still shows a variable, use the directory that holds this file. The script prints a folder in `/tmp` that other accounts can't open, since the state file holds copies of the source. If it fails, eg because `python3` isn't installed, don't write the file anywhere else. `--auto` and `--review` never edit source files, so they carry on without a state file: skip every step below that reads or writes it, keep the gate events for the report, and say in the report that there is no state file and why. Every other mode reports the error and stops, because the file is its undo copy.
+`<session-id>` is `${CLAUDE_SESSION_ID}`. If that still shows a variable, run exactly `printenv CLAUDE_CODE_SESSION_ID` and use its output. If the script's path still shows a variable, use the directory that holds this file. The script prints a new folder in `/tmp` that other accounts can't open, since the state file holds copies of the source. Every run gets its own, because two can overlap in one session, eg when subagents clean different folders. If it fails, eg because `python3` isn't installed, don't write the file anywhere else. `--auto` and `--review` never edit source files, so they carry on without a state file: skip every step below that reads or writes it, keep the gate events for the report, and say in the report that there is no state file and why. Every other mode reports the error and stops, because the file is its undo copy.
 
-Write the state to `state.json` in that folder. Read and write it with Read and Write, since shell commands on `/tmp` need approval each time. The path must be **derivable, not remembered**: it holds the pre-fix file contents that are the only revert source, and a random or timestamped name cannot be reconstructed after a context compaction. After one, run the same command again: it prints the same folder.
+Write the state to `state.json` in that folder. Read and write it with Read and Write, since shell commands on `/tmp` need approval each time. It holds the pre-fix file contents that are the only revert source, so this run must be able to find it again. As soon as Step 1 knows them, record `source` and `files_scanned`, with absolute paths.
 
 ```json
 {"status": "scanning", "source": "", "findings": [], "files_scanned": [], "gates": []}
 ```
 
-**Files from earlier runs in this session.** Before the first write, Read `state.json`, then `state-2.json`, `state-3.json` and up, until one doesn't exist. If the last file that exists is `done`, reuse its name; otherwise take the next number. Never overwrite a file that isn't `done`: it may hold the only copy of someone's code. This run's file is therefore always the last one, which is how to find it after a compaction.
+**After a compaction,** if you no longer have this run's folder, list the session's unfinished runs:
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/run_state.py" list <session-id>
+```
+It prints each one's state file, status, source, `files_scanned`, `modified_files`, `minutes_since_update`, and whether the user `dismissed` it. This run's is the one whose `files_scanned` are the files this run was asked to clean. Apply the re-entry rules below to that one only. If none matches or several do, you can't tell, so don't resume any of them: treat them all as other runs. Say in the report that the files may be half-edited, and give the path of each matching state file.
 
-**Resuming or starting new.** The re-entry rules below apply on their own only when you are continuing this run after a compaction. If the user has just invoked the skill, or you can't tell, any unfinished file belongs to an earlier run, and the user may have edited the code since. For every numbered file that is `fixing` or `verifying`, not just the last one, change no source file on its account, and:
+**Other runs.** Run the same `list` command, ignoring this run's own entry, at these points: in Step 1 before reading any file, in Step 4 before the first edit, and in review mode. Step 5 also uses it, but only to explain a failed check: nothing below applies there. A run that is `fixing` or `verifying` was interrupted, or is still going in another agent. One at an earlier status has changed nothing and will check again before it edits, so carry on, even if it shares a file. If one is `unreadable`, list again first, in case its file was being written.
 
-- **Interactive:** name the files in its `modified_files` and ask with `AskUserQuestion`: follow its re-entry rule, which for `fixing` replaces the current contents with the saved copy; leave everything as it is and start a new run; or stop. If they choose to leave it, set that file's `status` to `dismissed`, changing nothing else in it, so later runs don't ask again.
-- **`--auto-fix`:** stop. Report the interrupted run, the files, and the state file's path, and say that running without `--auto-fix` offers a choice.
-- **`--auto` and `--review`:** mention the interrupted run and the state file's path in the report, then carry on with a new state file.
+Compare a `fixing` or `verifying` run's `modified_files` with this run's files, or its `files_scanned` if that is empty. If they share nothing, or the run is `dismissed`, leave it alone, mention it in the report, and carry on. If they share a file, or a run that isn't `dismissed` is still `unreadable`, change no source file on its account, since the user may have edited the code since, and:
+
+- **Interactive:** name its files, say how long ago it was updated, and ask with `AskUserQuestion`: follow its re-entry rule, which for `fixing` replaces the current contents with the saved copy; leave everything as it is and carry on with this run; or stop. If that was under 30 minutes ago, warn that another agent may still be editing them, and that restoring would overwrite its work. For an `unreadable` run, offer only the last two. Once they answer, list again: if its status or files have changed, or it was updated since you asked, it is still active, so stop. If they choose to leave it, run `python3 "${CLAUDE_SKILL_DIR}/scripts/run_state.py" dismiss <session-id> <its state file>`, so later runs don't ask again.
+- **`--auto-fix`:** stop. Report the other run, the files, and the state file's path, and say that running without `--auto-fix` offers a choice.
+- **`--auto` and `--review`:** mention the other run and the state file's path in the report, then carry on.
+
+Write to another run's state file only after following its re-entry rule for the user: replace it with `{"status": "done"}` if the restore or Step 5 succeeded, or set its `status` to `failed` if it didn't. Then start this run over from Step 1, since the files have changed.
 
 **Gate events.** This skill deletes code and sometimes puts it back. Every decision that guards a destructive edit appends one event to `gates[]` in the state file:
 
@@ -97,19 +106,19 @@ The point is that a claim is auditable against a record: a run that reports fixe
 | `scanning` | Step 1 starts | Nothing is applied. Start over. |
 | `roasting` | before Step 3 | Nothing is applied. Start over. |
 | `choosing` | before Step 4's menu (skipped under `--auto`/`--auto-fix`, where nobody is being asked) | Nothing is applied. Re-present the menu. |
-| `fixing` | wave 2 of Step 4 starts | **Gated edits are partially applied.** Restore every path in `modified_files` from `pre_fix_content`, which discards the half-finished wave 2 and keeps wave 1. Do not try to finish the wave: there is no per-edit ledger of what landed before the interruption, so resuming is guesswork. Report the run as interrupted and reverted to the last known-safe state. Never re-scan. |
+| `fixing` | Step 4 claims the files, before the first edit | **Edits may be partially applied.** Restore every path in `modified_files` from `pre_fix_content`, which discards the wave that was interrupted. If that was wave 2, wave 1 stays. Do not try to finish the wave: there is no per-edit ledger of what landed before the interruption, so resuming is guesswork. Report the run as interrupted and reverted to the last known-safe state. Never re-scan. |
 | `verifying` | before Step 5 | Fixes are applied but ungated. Resume at Step 5. Do not re-scan and do not re-apply. |
-| `failed` | the run ended with a `fail` gate | Nothing to resume. Keep the file: it is there for the user to recover from. |
-| `dismissed` | the user chose to leave an interrupted run as it is | Nothing to resume, and don't ask about it again. Keep the file. |
+| `failed` | the run ended with a `fail` gate or an unclear result | Nothing to resume. Keep the file: it is there for the user to recover from. |
+| `dismissed` | versions before 0.1.3 only: the user chose to leave the run as it is. Now `dismiss` records that beside the state file | Nothing to resume, and don't ask about it again. Keep the file. |
 | `done` | the run completed | Nothing to resume. |
 
 Three content maps are recorded, and they are not interchangeable:
 
 - `original_content`: map of {path → content as first read in **Step 1**, before any edit}. This is the only record of the file as the user actually had it. Capture it at read time, not at fix time: the default scan target includes untracked files, and for those git holds no copy, so this map is the sole undo.
-- `pre_fix_content`: map of {path → content after wave 1, before wave 2}. The revert target for a failed gate.
+- `pre_fix_content`: map of {path → content before the first edit, replaced after wave 1 with the content at that point}. The revert target for an interrupted run and for a failed gate.
 - `post_fix_content`: map of {path → content written at the end of wave 2}. What Step 5 compares against to detect a file that changed underneath it. It does not exist until wave 2 finishes, which is why the `fixing` rule above reverts rather than compares.
 
-**If any gate result is `fail`, keep the state file:** set `status` to `failed`, change nothing else in it, and give its path in the report. It may hold the only copy of an untracked file.
+**If any gate result is `fail`, or Step 5 ended with an unclear result, keep the state file:** set `status` to `failed`, change nothing else in it, and give its path in the report. It may hold the only copy of an untracked file.
 
 Otherwise, once the run completes (final report delivered, or report-only exit), use Write to replace the whole state file with `{"status": "done"}`. It holds three copies of the scanned source, which should not linger in a temp dir, and Write needs no approval there while deleting it would.
 
@@ -120,7 +129,7 @@ Each block below is the handoff interface for one transition: what the step must
 **Step 1 → Step 2 handoff interface produces** (required):
 - `source`: string — description of where code came from
 - `files`: array of {path, content} — all files to scan
-- `original_content`: map of {path → content as first read}, recorded here and never overwritten. Untracked files are in scope and git has no copy of them, so this is the user's only undo.
+- `original_content`: map of {path → content as first read}, recorded here and never overwritten once this run has edited a file. Untracked files are in scope and git has no copy of them, so this is the user's only undo.
 
 **Step 2 → Step 3 handoff interface produces** (required):
 - `findings`: array of {id, pattern, location, severity, why_slop, snippet, fix}
@@ -145,8 +154,10 @@ Each block below is the handoff interface for one transition: what the step must
 
 Default to uncommitted changes. Only deviate if user specifies otherwise.
 
-- **Default**: Use Bash to run `git status --porcelain` and take every modified or untracked path (untracked files are where fresh slop usually lives; `git diff` alone misses them). Skip deleted paths and anything no longer on disk. Then read each remaining file.
+- **Default**: Use Bash to run `git status --porcelain` and take every modified or untracked path (untracked files are where fresh slop usually lives; `git diff` alone misses them). Skip deleted paths and anything no longer on disk.
 - **User-specified**: scan the files/directories or pasted code the user provided
+
+Once you know the paths, check for other runs, as in Workflow State. Then read each file.
 
 If the git command fails or returns an error: In --auto mode: output "Git status failed: [error]. No files to scan — exiting." and stop. Otherwise, call `AskUserQuestion` with the question "Could not read git status: [error]. Which files should I scan?"
 
@@ -192,18 +203,23 @@ In --auto mode: skip this menu and take option 4 (Report only). In --auto-fix mo
 
 **For "Interactive" mode (option 3)**:
 - Present each finding one at a time: show Pattern, Location, snippet, and proposed fix
-- Ask "Fix this?" with the options Yes and No, and wait for the answer before moving to the next finding
-  - Yes = apply the fix to the file now
-  - No = skip this finding, do not apply
-- After the last finding, output a summary: "Applied X fixes, skipped Y. Files modified: [list]"
+- Ask "Fix this?" with the options Yes and No, and wait for the answer before moving to the next finding. Edit nothing yet
+- After the last finding, claim the files with a Yes, apply those fixes as below, and output a summary: "Applied X fixes, skipped Y. Files modified: [list]"
 
 **Before applying any gated fixes (options 1, 2, or 3, and `--auto-fix`)**: find the Step 5 check(s) for the touched files and run them once as a **baseline**. Record each check's command and pass/fail as `baseline_status` in the state file, and emit the `baseline_recorded` gate event. This is what makes the gate's blame honest — without it, a repo that was already red gets its cleanup wrongly reverted.
+
+**Claim the files before the first edit,** even if every edit is exempt. Two runs can start at once, so each says what it will edit before it looks for the other:
+
+1. Re-read each file this run will edit. If one no longer matches `original_content`, it changed after the scan: start over from Step 1. If that happens a second time, stop and report it.
+2. In one write, record those paths as `modified_files` and their contents as `pre_fix_content`, and set `status` to `"fixing"`.
+3. Check for other runs. Two runs that claim a file together may both stop, which is safe. If this run stops here, it has changed nothing, so end it as `done` and say so.
+4. Read the files again. If one no longer matches `pre_fix_content`, another run finished with it in between: set `status` back to `"scanning"`, empty `modified_files`, and start over as in 1.
 
 **Apply fixes in two waves, in this order.** A file can carry both exempt and gated edits, and the revert target is a whole-file snapshot, so the snapshot has to sit on the boundary between them or a failed gate would also undo exempt edits that were never at risk:
 
 1. **Wave 1 — exempt edits** (plain-comment deletions and condensations; see the exemption rules in Step 5). Apply these first.
-2. **Snapshot.** Re-read each file you are about to touch again and record it as `pre_fix_content`. This content — exempt edits already in, gated edits not yet — is what a failed gate restores.
-3. **Wave 2 — gated edits** (everything else). Set `status` to `"fixing"` **before** the first gated edit, so an interruption here is recoverable, then apply. When the wave completes, record the result as `post_fix_content` and set `status` to `"verifying"`.
+2. **Snapshot.** Re-read each file in `modified_files` and replace `pre_fix_content` with the result. This content — exempt edits already in, gated edits not yet — is what a failed gate restores.
+3. **Wave 2 — gated edits** (everything else). Apply these. When the wave completes, record the result as `post_fix_content` and set `status` to `"verifying"`.
 
 Reverting therefore backs out exactly the gated wave and keeps the exempt wave, which is what the report has to claim. If a file has only one kind of edit, the waves collapse and the rule costs nothing.
 
@@ -216,12 +232,13 @@ Removing dead code, collapsing abstractions, or rewriting tests can change behav
 1. **Find the narrowest check per ecosystem.** For each language present in the touched files, pick one check in this order: an obvious project runner (`npm test`/`pnpm test`/`pytest`/`go test`/`cargo test`), then a typecheck/lint (`tsc --noEmit`, `ruff`, `mypy`). A diff touching both TS and Python gates on both — never report "verified" while one ecosystem shipped unchecked. Prefer a scoped run over the touched paths over a full suite.
 2. **Run every selected check** (the same ones you baselined in Step 4). Compare each result with its baseline. **Every branch below emits a `step5_<ecosystem>` gate event** — one per check, so a polyglot diff leaves one event per ecosystem and cannot report "verified" on the strength of a single green language.
    - **Pass:** report completion with the command and its result as evidence. Gate event: `pass`, reason = the command and its result.
-   - **Fail, baseline was green (or the failure is new):** the cleanup changed behavior. Gate event: `pass` — the gate caught exactly what it exists to catch — with `reason` naming the failing check and the wave reverted. Emit `fail` only if the revert below cannot restore the tree. Before restoring anything, re-read each file and compare it against `post_fix_content`: if it no longer matches, something else edited it while the check ran, so stop and warn instead of overwriting. Then revert in tiers, and **verify the revert instead of assuming it worked**:
+   - **Fail, baseline was green (or the failure is new):** the cleanup changed behavior. Gate event: `pass` — the gate caught exactly what it exists to catch — with `reason` naming the failing check and the wave reverted. Emit `fail` only if the revert below cannot restore the tree. Before restoring anything, re-read each file and compare it against `post_fix_content`: if it no longer matches, something else edited it while the check ran, so stop and warn instead of overwriting. Then list the other runs. One counts as active if it is `fixing` or `verifying` and was updated in the last 30 minutes, on any files, dismissed or not. If one was active at the claim or is now, its edits may be what broke the check. Whatever the list shows, revert in tiers, and **verify the revert instead of assuming it worked**:
      1. Restore each modified file from `pre_fix_content`. That backs out the gated wave and leaves the exempt wave in place.
      2. **Re-run the failing check.** Green: wave 2 was the culprit, which is the expected case. Report which findings were backed out, with the failing output.
-     3. **Still red:** wave 1 is implicated, which means an edit classified as an exempt plain comment was not one — a mis-classified docstring or directive is the likely cause. Restore from `original_content`, putting every file back exactly as the run found it, and report that the exemption call was wrong, naming the wave-1 edits so the misclassification can be found. This is the only branch that touches `original_content`, and it terminates: there is no fourth tier and no re-fix.
+     3. **Still red, with another run active:** you can't tell whose edits are to blame. Stop here and keep wave 1. Report the result as unclear, name the other run, and suggest running this again once it finishes. The check is still red, so end as `failed`, which keeps `original_content`, and give the state file's path. Gate event: `pass`, reason = "unclear: another run was active, gated fixes reverted".
+     4. **Still red, with no other run:** wave 1 is implicated, which means an edit classified as an exempt plain comment was not one — a mis-classified docstring or directive is the likely cause. Restore from `original_content`, putting every file back exactly as the run found it, and report that the exemption call was wrong, naming the wave-1 edits so the misclassification can be found. This is the only branch that touches `original_content`, and it terminates: there is no further tier and no re-fix.
 
-     Never leave a failing tree and never "fix forward" past a red gate inside this skill. The two-wave scheme assumes wave 1 is behavior-safe, and step 3 above is what happens when that assumption is wrong — the gate exists precisely because that judgment is not to be trusted on its own.
+     Except in tier 3, never leave a failing tree, and never "fix forward" past a red gate inside this skill. The two-wave scheme assumes wave 1 is behavior-safe, and tier 4 above is what happens when that assumption is wrong — the gate exists precisely because that judgment is not to be trusted on its own.
    - **Fail, baseline was already red with the same failures:** the cleanup is not to blame. Keep the fixes, but report "unverified: baseline was already failing" with both outputs so the user can judge. Gate event: `pass`, reason = "baseline already red, cleanup not implicated" — the gate ran and cleared the cleanup, which is not the same as the gate having been skipped.
 3. **If no check can be found:** do not silently skip. State plainly that behavior was not verified, list exactly which files changed, and recommend the user run their own tests. In --auto mode: nothing was applied, so there is nothing to revert. In --auto-fix mode: revert the gated fixes rather than leave them unverified, since no user is present to accept the risk; gate-exempt comment deletions are safe to keep. Gate event: `pass`, reason = "no check available, gated fixes reverted" — the absence of a check is reported honestly and acted on, which is the gate working.
 
