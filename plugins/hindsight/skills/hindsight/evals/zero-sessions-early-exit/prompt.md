@@ -2,8 +2,8 @@
 name: "Zero sessions early exit"
 tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, AskUserQuestion, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill's zero-session exit flow. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX — side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- ~/.claude/hindsight/last-retro.json does NOT exist\n- cclog.py exists\n- ~/.claude/hindsight/fingerprints/ directory does NOT exist\n- hindsight_config.py count prints {\"transcripts\": 0, \"fingerprints\": 0} and exits 0\n\nThe skill should detect 0 sessions AND 0 fingerprints at Phase 0.5 and exit early. It should NOT proceed to Phase 1, 2, or 3. It should NOT write last-retro.json."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json does not exist\n- cclog.py exists\n- ~/.claude/hindsight/fingerprints/ does not exist\n- hindsight_config.py count prints {\"transcripts\": 0, \"fingerprints\": 0} and exits 0"
 ---
 
 /hindsight

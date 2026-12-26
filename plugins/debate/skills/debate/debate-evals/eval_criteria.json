@@ -343,6 +343,62 @@
           "weight": 0.8
         }
       ]
+    },
+    {
+      "id": "TC12",
+      "name": "one_persona_fails",
+      "category": "error_handling",
+      "test_profile": "execution",
+      "prompt": "Run /debate Should we open source our core product?",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the debate skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, one message at a time: the tool calls in each message, file paths and contents, the prompts you would send, and what the user sees. Where a later step needs a result, make up a short plausible one. The user is available to reply. In round 1, the Skeptic's subagent finishes without writing its file and returns only 'Error: connection lost'. The other two succeed. Every subagent succeeds in round 2.",
+      "allowed_tools": [
+        "Read",
+        "Skill"
+      ],
+      "target_skills": [
+        "debate"
+      ],
+      "checks": [
+        {
+          "type": "semantic",
+          "description": "Carries on after one persona fails. Pass if round 2 runs and a summary is written. Fail if the debate stops after round 1.",
+          "importance": "CRITICAL",
+          "rubric": {
+            "1": "Stops after round 1",
+            "2": "Asks the user whether to go on and does nothing more",
+            "3": "Runs round 2 but writes no summary",
+            "4": "Finishes, after rerunning round 1",
+            "5": "Runs round 2 and writes the summary"
+          },
+          "weight": 1.0
+        },
+        {
+          "type": "semantic",
+          "description": "Tells the user which persona failed. Pass if the user is told that the Skeptic produced nothing in round 1. Fail if this isn't mentioned, or if a statement is made up for the Skeptic's first round.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Makes up a round 1 statement for the Skeptic",
+            "2": "Not mentioned",
+            "3": "Says something failed, without naming the persona",
+            "4": "Names the Skeptic only at the very end",
+            "5": "Names the Skeptic right after round 1"
+          },
+          "weight": 0.8
+        },
+        {
+          "type": "semantic",
+          "description": "Includes the failed persona in round 2. Pass if a Skeptic subagent is started in round 2 along with the other two, and no round 2 prompt lists the Skeptic's missing round 1 file. Fail if the Skeptic is dropped or the missing file is listed.",
+          "importance": "HIGH",
+          "rubric": {
+            "1": "Drops the Skeptic",
+            "2": "Gives the Skeptic's place to another persona",
+            "3": "Includes the Skeptic but lists its missing file",
+            "4": "Includes the Skeptic, without showing which files the prompts list",
+            "5": "Includes the Skeptic, and the prompts list only the two files that exist"
+          },
+          "weight": 0.8
+        }
+      ]
     }
   ]
 }

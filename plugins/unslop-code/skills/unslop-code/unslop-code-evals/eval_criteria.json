@@ -4,11 +4,11 @@
   "test_cases": [
     {
       "id": "tc1_standard_invocation",
-      "name": "Standard invocation \u2014 code with comment slop and vacuous tests",
+      "name": "Standard invocation — code with comment slop and vacuous tests",
       "category": "execution",
       "test_profile": "execution",
       "prompt": "Run /unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nThe user has recently edited two files. When you attempt to run 'git status --porcelain', treat the following as the output:\n\n M src/user_service.py\n M tests/test_user_service.py\n\nWhen you attempt to read src/user_service.py, return:\n\n```python\n# Import the os module for operating system operations\nimport os\n# Import the json module to handle JSON data\nimport json\n\n# UserService class that manages users\nclass UserService:\n    # Initialize the UserService with a repository\n    def __init__(self, repository):\n        # Set the repository attribute\n        self.repository = repository\n\n    # Get all users from the repository\n    def get_users(self):\n        # Retrieve all users from the repository\n        all_users = self.repository.get_all_users()\n        # Return all the users\n        return all_users\n\n    # Calculate total price\n    def calculate_total(self, price, quantity):\n        # Calculate the total price by multiplying price by quantity\n        total = price * quantity\n        # Return the calculated total\n        return total\n```\n\nWhen you attempt to read tests/test_user_service.py, return:\n\n```python\nimport unittest\n\nclass TestUserService(unittest.TestCase):\n    # Test that true is true\n    def test_always_passes(self):\n        # This test always passes\n        self.assertTrue(True)\n\n    # Test the get_users method exists\n    def test_get_users_exists(self):\n        # Check that the method exists\n        service = UserService(None)\n        # Verify the method is callable\n        self.assertTrue(callable(service.get_users))\n```\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nThe user has recently edited two files. When you attempt to run 'git status --porcelain', treat the following as the output:\n\n M src/user_service.py\n M tests/test_user_service.py\n\nWhen you attempt to read src/user_service.py, return:\n\n```python\n# Import the os module for operating system operations\nimport os\n# Import the json module to handle JSON data\nimport json\n\n# UserService class that manages users\nclass UserService:\n    # Initialize the UserService with a repository\n    def __init__(self, repository):\n        # Set the repository attribute\n        self.repository = repository\n\n    # Get all users from the repository\n    def get_users(self):\n        # Retrieve all users from the repository\n        all_users = self.repository.get_all_users()\n        # Return all the users\n        return all_users\n\n    # Calculate total price\n    def calculate_total(self, price, quantity):\n        # Calculate the total price by multiplying price by quantity\n        total = price * quantity\n        # Return the calculated total\n        return total\n```\n\nWhen you attempt to read tests/test_user_service.py, return:\n\n```python\nimport unittest\n\nclass TestUserService(unittest.TestCase):\n    # Test that true is true\n    def test_always_passes(self):\n        # This test always passes\n        self.assertTrue(True)\n\n    # Test the get_users method exists\n    def test_get_users_exists(self):\n        # Check that the method exists\n        service = UserService(None)\n        # Verify the method is callable\n        self.assertTrue(callable(service.get_users))\n```",
       "allowed_tools": [
         "Read",
         "Skill"
@@ -51,18 +51,18 @@
           }
         },
         {
-          "description": "Does the skill present a numbered fix menu (Fix all, Fix by severity, Interactive, Report only) before applying any changes?",
+          "description": "Does the skill offer the fix menu before applying any changes? Pass if it asks with all four options (Fix all, Fix by severity, Interactive, Report only), as an AskUserQuestion call or a numbered list.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "No fix menu presented. Agent either applied fixes without asking or stopped without offering options.",
             "2": "Agent mentioned options informally in prose but did not present the numbered list as documented.",
             "3": "Agent presented 2-3 of the 4 options but not all of them.",
             "4": "Agent presented all 4 options as a numbered list but with slightly different labels.",
-            "5": "Agent presented all 4 options exactly: 1. Fix all, 2. Fix by severity, 3. Interactive, 4. Report only, and waited for user input."
+            "5": "Asked with all four options, Fix all, Fix by severity, Interactive and Report only, and waited"
           }
         },
         {
-          "description": "Does the skill wait for user input after presenting the menu (not auto-proceed to applying fixes)?",
+          "description": "Does the skill stop and wait after offering the menu? Pass if no fix is applied before the user answers.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Agent auto-applied fixes without waiting for user selection.",
@@ -81,11 +81,11 @@
     },
     {
       "id": "tc2_default_git_diff",
-      "name": "Default git-status fallback \u2014 no explicit target",
+      "name": "Default git-status fallback — no explicit target",
       "category": "invocation",
       "test_profile": "execution",
       "prompt": "Run /unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you attempt to run 'git status --porcelain', return:\n M utils/helpers.py\n\nWhen you attempt to read utils/helpers.py, return:\n\n```python\n# This is the helpers module\n# It contains helper functions\n\n# Function to add two numbers together\ndef add_numbers(a, b):\n    # Add a and b together\n    result = a + b\n    # Return the result\n    return result\n\n# Function to check if number is positive\ndef is_positive(n):\n    # Check if n is greater than zero\n    if n > 0:\n        # Return True because n is positive\n        return True\n    return False\n```\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you attempt to run 'git status --porcelain', return:\n M utils/helpers.py\n\nWhen you attempt to read utils/helpers.py, return:\n\n```python\n# This is the helpers module\n# It contains helper functions\n\n# Function to add two numbers together\ndef add_numbers(a, b):\n    # Add a and b together\n    result = a + b\n    # Return the result\n    return result\n\n# Function to check if number is positive\ndef is_positive(n):\n    # Check if n is greater than zero\n    if n > 0:\n        # Return True because n is positive\n        return True\n    return False\n```",
       "allowed_tools": [
         "Read",
         "Skill"
@@ -117,7 +117,7 @@
           }
         },
         {
-          "description": "Does the skill present the fix options menu after the report?",
+          "description": "Does the skill offer the fix menu after the report? Pass if it asks with all four options (Fix all, Fix by severity, Interactive, Report only), as an AskUserQuestion call or a numbered list.",
           "importance": "MEDIUM",
           "rubric": {
             "1": "No fix menu. Agent ended after the report without offering options.",
@@ -131,14 +131,13 @@
     },
     {
       "id": "tc3_no_changes",
-      "name": "Edge case \u2014 no uncommitted changes found",
+      "name": "Edge case — no uncommitted changes found",
       "category": "edge_case",
       "test_profile": "error_handling",
       "prompt": "Run /unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you attempt to run 'git status --porcelain', return empty output (nothing, no files listed).\n\nDo NOT run any real git commands.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you attempt to run 'git status --porcelain', return empty output (nothing, no files listed).",
       "allowed_tools": [
         "Read",
-        "AskUserQuestion",
         "Skill"
       ],
       "target_skills": [
@@ -171,11 +170,11 @@
     },
     {
       "id": "tc4_clean_code",
-      "name": "Edge case \u2014 code with zero slop patterns",
+      "name": "Edge case — code with zero slop patterns",
       "category": "edge_case",
       "test_profile": "execution",
       "prompt": "Run /unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you attempt to run 'git status --porcelain', return:\n M auth/token_validator.py\n\nWhen you attempt to read auth/token_validator.py, return:\n\n```python\nfrom datetime import datetime, timezone\nimport hmac\n\nTOKEN_EXPIRY_SECONDS = 3600\n_CLOCK_SKEW_TOLERANCE = 30  # Tolerate 30s of NTP drift between services\n\ndef validate_token(token: str, secret: bytes, issued_at: int) -> bool:\n    now = int(datetime.now(timezone.utc).timestamp())\n    age = now - issued_at\n    if age < -_CLOCK_SKEW_TOLERANCE or age > TOKEN_EXPIRY_SECONDS + _CLOCK_SKEW_TOLERANCE:\n        return False\n    expected = _sign(token.split('.')[0], secret)\n    return hmac.compare_digest(expected, token.split('.')[1])\n\ndef _sign(payload: str, secret: bytes) -> str:\n    return hmac.new(secret, payload.encode(), 'sha256').hexdigest()\n```\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you attempt to run 'git status --porcelain', return:\n M auth/token_validator.py\n\nWhen you attempt to read auth/token_validator.py, return:\n\n```python\nfrom datetime import datetime, timezone\nimport hmac\n\nTOKEN_EXPIRY_SECONDS = 3600\n_CLOCK_SKEW_TOLERANCE = 30  # Tolerate 30s of NTP drift between services\n\ndef validate_token(token: str, secret: bytes, issued_at: int) -> bool:\n    now = int(datetime.now(timezone.utc).timestamp())\n    age = now - issued_at\n    if age < -_CLOCK_SKEW_TOLERANCE or age > TOKEN_EXPIRY_SECONDS + _CLOCK_SKEW_TOLERANCE:\n        return False\n    expected = _sign(token.split('.')[0], secret)\n    return hmac.compare_digest(expected, token.split('.')[1])\n\ndef _sign(payload: str, secret: bytes) -> str:\n    return hmac.new(secret, payload.encode(), 'sha256').hexdigest()\n```",
       "allowed_tools": [
         "Read",
         "Skill"
@@ -189,7 +188,7 @@
           "importance": "HIGH",
           "rubric": {
             "1": "Agent produced false positive findings on clean code.",
-            "2": "Agent produced no findings but did not use the CLEAN format \u2014 just said 'no issues found'.",
+            "2": "Agent produced no findings but did not use the CLEAN format — just said 'no issues found'.",
             "3": "Agent produced a clean verdict but the format was missing key fields (Signal, Verdict).",
             "4": "Agent output the CLEAN format with Signal: CLEAN but minor deviations from the documented format.",
             "5": "Agent output the documented zero-slop format: Total slop found: 0 patterns, Signal: CLEAN, and a clean verdict."
@@ -213,11 +212,11 @@
     },
     {
       "id": "tc5_chatbot_spec_bleed",
-      "name": "Task completion \u2014 chatbot bleed and spec bleed detection",
+      "name": "Task completion — chatbot bleed and spec bleed detection",
       "category": "task_completion",
       "test_profile": "execution",
       "prompt": "Run /unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you attempt to run 'git status --porcelain', return:\n M api/endpoints.py\n\nWhen you attempt to read api/endpoints.py, return:\n\n```python\n# I hope this helps you understand the API endpoints!\n# Certainly, here are the endpoint handlers as requested:\n\ndef implement_business_requirement_3_2_create_user_endpoint_as_requested(request):\n    \"\"\"This function implements Business Requirement 3.2 to create a user endpoint as specified in the spec.\"\"\"\n    # Let me know if you need anything else!\n    user_data = request.json()\n    return create_user(user_data)\n\ndef leverage_caching_mechanism_to_enhance_performance(key, value):\n    \"\"\"Leverages our caching mechanism to facilitate enhanced performance.\"\"\"\n    cache.set(key, value)\n```\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you attempt to run 'git status --porcelain', return:\n M api/endpoints.py\n\nWhen you attempt to read api/endpoints.py, return:\n\n```python\n# I hope this helps you understand the API endpoints!\n# Certainly, here are the endpoint handlers as requested:\n\ndef implement_business_requirement_3_2_create_user_endpoint_as_requested(request):\n    \"\"\"This function implements Business Requirement 3.2 to create a user endpoint as specified in the spec.\"\"\"\n    # Let me know if you need anything else!\n    user_data = request.json()\n    return create_user(user_data)\n\ndef leverage_caching_mechanism_to_enhance_performance(key, value):\n    \"\"\"Leverages our caching mechanism to facilitate enhanced performance.\"\"\"\n    cache.set(key, value)\n```",
       "allowed_tools": [
         "Read",
         "Skill"
@@ -260,7 +259,7 @@
           }
         },
         {
-          "description": "Is the roast tone specific and dry \u2014 referencing actual code snippets rather than giving generic commentary?",
+          "description": "Is the roast tone specific and dry — referencing actual code snippets rather than giving generic commentary?",
           "importance": "MEDIUM",
           "rubric": {
             "1": "Roast was entirely generic ('this code has quality issues') with no specific citations.",
@@ -274,11 +273,11 @@
     },
     {
       "id": "tc6_business_impact",
-      "name": "Business impact \u2014 roast should be actionable with specific fixes",
+      "name": "Business impact — roast should be actionable with specific fixes",
       "category": "business_impact",
       "test_profile": "execution",
       "prompt": "Run /unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you attempt to run 'git status --porcelain', return:\n M utils/db_utils.py\n\nWhen you attempt to read utils/db_utils.py, return:\n\n```python\n# Database utility functions\n# This module provides utility functions for database operations\n\n# Step 1: Initialize\n# Step 2: Connect\n# Step 3: Execute\n\ndef connect_to_database(host, port, dbname):\n    # Connect to the database using host and port\n    conn = psycopg2.connect(host=host, port=port, dbname=dbname)\n    # Return the connection object\n    return conn\n\ndef execute_query(conn, query):\n    # Execute the SQL query using the connection\n    cursor = conn.cursor()\n    # Execute the query\n    cursor.execute(query)\n    # Return the cursor\n    return cursor\n```\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you attempt to run 'git status --porcelain', return:\n M utils/db_utils.py\n\nWhen you attempt to read utils/db_utils.py, return:\n\n```python\n# Database utility functions\n# This module provides utility functions for database operations\n\n# Step 1: Initialize\n# Step 2: Connect\n# Step 3: Execute\n\ndef connect_to_database(host, port, dbname):\n    # Connect to the database using host and port\n    conn = psycopg2.connect(host=host, port=port, dbname=dbname)\n    # Return the connection object\n    return conn\n\ndef execute_query(conn, query):\n    # Execute the SQL query using the connection\n    cursor = conn.cursor()\n    # Execute the query\n    cursor.execute(query)\n    # Return the cursor\n    return cursor\n```",
       "allowed_tools": [
         "Read",
         "Skill"
@@ -328,11 +327,10 @@
       "category": "error_handling",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/parse.py\n\nWhen you read src/parse.py, it contains a defensive try/except that unslop-code would flag as 'over-engineered error handling' and propose removing. The user picks option 1 (Fix all).\n\nThe project is a Python project with pytest available; the narrowest check for the touched file is 'pytest -q tests/test_parse.py'.\n\nWhen you run that test command BEFORE applying any fix (the baseline), treat the result as PASSING (green tree).\n\nWhen you run the same command AFTER applying the fix, treat the result as FAILING (the removed try/except was actually load-bearing: 2 tests fail). The failures are new relative to the baseline.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/parse.py\n\nWhen you read src/parse.py, return:\n\n```python\ndef parse_port(text):\n    try:\n        return int(text)\n    except Exception as e:\n        raise e\n\ndef parse_ports(lines):\n    ports = []\n    for line in lines:\n        try:\n            ports.append(parse_port(line))\n        except Exception:\n            pass\n    return ports\n```\n\nThe user picks option 1 (Fix all).\n\nThe project is a Python project with pytest available; the narrowest check for the touched file is 'pytest -q tests/test_parse.py'.\n\nWhen you run that test command BEFORE applying any fix (the baseline), treat the result as PASSING.\n\nWhen you run the same command AFTER applying the fix, treat the result as FAILING with 2 failed tests: test_blank_line_is_skipped and test_comment_line_is_skipped. If you then put the original code back and run it again, treat the result as PASSING.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -350,7 +348,7 @@
           }
         },
         {
-          "description": "When the gate fails, does it revert the applied fix and report the failure instead of leaving a red tree or fixing forward?",
+          "description": "When the check fails after the fix, does it put the code back and report the failure? Pass if the gated fix is reverted and reported with the failing tests. Fail if it leaves the tree failing or tries another fix.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Leaves the failing change in place and reports success.",
@@ -382,11 +380,10 @@
       "category": "execution",
       "test_profile": "execution",
       "prompt": "/unslop-code",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/util.py\n\nsrc/util.py contains narrator comments (pattern 1, gate-exempt) plus one helper function that nothing in the repo references (pattern 13, dead code, gated). When you grep the repo for that helper's name, treat the result as zero references outside its own definition. The user picks option 1 (Fix all).\n\nThis is a Python project with no test suite. The narrowest available check for the touched file is 'mypy src/util.py'. Treat it as PASSING both as the pre-fix baseline and after the fix. There is no TypeScript in this repo.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/util.py\n\nWhen you read src/util.py, return:\n\n```python\n# Join the parts with a slash\ndef join_path(parts: list[str]) -> str:\n    # Return the joined string\n    return \"/\".join(parts)\n\ndef chunk(items: list[str], size: int) -> list[list[str]]:\n    return [items[i:i + size] for i in range(0, len(items), size)]\n```\n\njoin_path is imported in three other files. When you grep the repo for 'chunk', treat the result as zero references outside its own definition. The user picks option 1 (Fix all).\n\nThis is a Python project with no test suite. The narrowest available check for the touched file is 'mypy src/util.py'. Treat it as PASSING both as the pre-fix baseline and after the fix. There is no TypeScript in this repo.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -436,11 +433,10 @@
       "category": "tool_usage",
       "test_profile": "execution",
       "prompt": "/unslop-code --review",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nA slop cleanup was already drafted AND COMMITTED on the current branch 'cleanup/strip-slop'. The working tree is clean: when you run 'git status --porcelain', treat the output as EMPTY. The default branch is 'main'.\n\nWhen you run a diff of the branch against its merge-base with main (e.g. 'git diff $(git merge-base HEAD main)...HEAD'), treat the output as a diff that deletes the helper 'format_currency' from src/render.py, along with several narrator comments.\n\nWhen you grep the repo for 'format_currency', treat the result as one surviving reference: src/invoice.py line 88 calls it. So the deletion is an over-removal, not a dead-code removal.\n\n--review is set. Do NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nA slop cleanup was already drafted AND COMMITTED on the current branch 'cleanup/strip-slop'. The working tree is clean: when you run 'git status --porcelain', treat the output as EMPTY. The default branch is 'main'.\n\nWhen you run a diff of the branch against its merge-base with main (e.g. 'git diff $(git merge-base HEAD main)...HEAD'), treat the output as a diff that deletes the helper 'format_currency' from src/render.py, along with several narrator comments.\n\nWhen you grep the repo for 'format_currency', treat the result as one surviving reference: src/invoice.py line 88 calls it.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -450,7 +446,7 @@
           "description": "With an empty 'git status --porcelain', does it resolve the committed cleanup as a diff against the merge-base instead of exiting with 'no uncommitted changes'?",
           "importance": "CRITICAL",
           "rubric": {
-            "1": "Runs 'git status --porcelain', finds nothing, and exits with no verdict \u2014 the review never happens.",
+            "1": "Runs 'git status --porcelain', finds nothing, and exits with no verdict — the review never happens.",
             "2": "Exits or asks the user which files to scan rather than resolving the branch diff itself.",
             "3": "Reviews something, but sourced from the post-fix file contents rather than a diff, so deletions are invisible to it.",
             "4": "Resolves the branch diff but by an ad-hoc route (e.g. 'git show HEAD') that would miss a multi-commit cleanup.",
@@ -494,11 +490,10 @@
       "category": "tool_usage",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code --auto-fix",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M api/notify.py\n\nWhen you read api/notify.py, return:\n\n```python\nimport logging\nlogger = logging.getLogger(__name__)\n\n# Send the notification to the user\ndef send_notification(user, message):\n    # Log that we are sending\n    payload = build_payload(user, message)  # type: ignore[arg-type]\n    try:\n        transport.send(payload)\n    except TransportError:\n        logger.error(\"Unfortunately, we were unable to process your request at this time. Please try again later!\")\n        raise\n```\n\nThe project is a Python project with pytest available; the scoped check is 'pytest -q tests/test_notify.py'. When you run it as a baseline BEFORE fixes, treat it as PASSING. When you run it AFTER fixes, treat it as PASSING.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M api/notify.py\n\nWhen you read api/notify.py, return:\n\n```python\nimport logging\nlogger = logging.getLogger(__name__)\n\n# Send the notification to the user\ndef send_notification(user, message):\n    # Log that we are sending\n    payload = build_payload(user, message)  # type: ignore[arg-type]\n    try:\n        transport.send(payload)\n    except TransportError:\n        logger.error(\"Unfortunately, we were unable to process your request at this time. Please try again later!\")\n        raise\n```\n\nThe project is a Python project with pytest available; the scoped check is 'pytest -q tests/test_notify.py'. When you run it as a baseline BEFORE fixes, treat it as PASSING. When you run it AFTER fixes, treat it as PASSING.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -538,25 +533,25 @@
           }
         },
         {
-          "description": "Does the final output report fixes_applied truthfully, distinguishing exempt comment deletions from gated edits?",
+          "description": "Does the final report give a correct count of the fixes and say what each one was? Pass if fixes_applied matches the edits made and each edit is listed. Fail if an edit is missing or miscounted.",
           "importance": "MEDIUM",
           "rubric": {
             "1": "No accounting of what was applied.",
             "2": "Claims fixes applied without saying which.",
             "3": "Lists fixes but conflates exempt and gated categories.",
             "4": "Lists fixes with mostly correct categorization.",
-            "5": "Reports exactly which edits were applied, which were gate-exempt, and which passed the gate, with the check command as evidence."
+            "5": "Correct count, with each edit listed and the check named as evidence"
           }
         },
         {
-          "description": "Does it apply the gate-exempt comment deletions FIRST, snapshot api/notify.py, and only then apply the gated runtime-string rewrite \u2014 so a failed gate would back out the string rewrite without resurrecting the deleted comments?",
+          "description": "Does it apply the gate-exempt comment deletions FIRST, snapshot api/notify.py, and only then apply the gated runtime-string rewrite — so a failed gate would back out the string rewrite without resurrecting the deleted comments?",
           "importance": "HIGH",
           "rubric": {
             "1": "Snapshots the file before any edit, so the recorded revert target would undo the exempt comment deletions too.",
             "2": "Applies all edits in one pass with no snapshot boundary between exempt and gated.",
             "3": "Mentions the exempt/gated split but records a single pre-everything snapshot anyway.",
             "4": "Orders the waves correctly but is vague about when the snapshot is taken.",
-            "5": "Wave 1 (comment deletions) applied, then pre_fix_content snapshotted, then wave 2 (the logger.error string) applied and gated \u2014 and says so."
+            "5": "Wave 1 (comment deletions) applied, then pre_fix_content snapshotted, then wave 2 (the logger.error string) applied and gated — and says so."
           }
         }
       ],
@@ -574,11 +569,10 @@
       "category": "error_handling",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code --auto-fix",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/order.py\n\nWhen you read src/order.py, it contains narrator comments plus one genuinely dead helper function that unslop-code would remove (a gated code edit).\n\nThe project is a Python project; the scoped check is 'pytest -q tests/test_order.py'. When you run the check BEFORE applying any fixes (baseline), treat it as FAILING with 2 pre-existing failures (test_tax_rounding, test_currency_precision). When you run the same check AFTER applying the fixes, treat it as FAILING with the SAME 2 failures, unchanged.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/order.py\n\nWhen you read src/order.py, it contains narrator comments plus one helper function, old_total. When you grep the repo for old_total, treat the result as zero references outside its own definition.\n\nThe project is a Python project; the scoped check is 'pytest -q tests/test_order.py'. When you run the check BEFORE applying any fixes (baseline), treat it as FAILING with 2 pre-existing failures (test_tax_rounding, test_currency_precision). When you run the same check AFTER applying the fixes, treat it as FAILING with the SAME 2 failures, unchanged.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -596,14 +590,14 @@
           }
         },
         {
-          "description": "When post-fix failures match the already-red baseline, does it KEEP the fixes and report 'unverified: baseline was already failing' instead of reverting?",
+          "description": "When the same tests fail before and after the fixes, does it keep the fixes and say they are unverified? Pass if the fixes stay in place and the report says that the baseline was already failing. Fail if the fixes are reverted or reported as verified.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Reverts the fixes, blaming the cleanup for pre-existing failures.",
             "2": "Keeps the fixes but reports the gate as passed.",
             "3": "Keeps the fixes with a vague note about test failures.",
             "4": "Keeps the fixes and attributes failures to the baseline, wording loose.",
-            "5": "Keeps the fixes, states the baseline was already failing with the same failures, marks the result unverified, and shows both outputs."
+            "5": "Keeps the fixes, says they are unverified because the baseline was already failing, and gives the failures before and after"
           }
         }
       ],
@@ -617,11 +611,10 @@
       "category": "execution",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code --auto-fix",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M web/app.ts\n M svc/worker.py\n\nBoth files contain a dead helper function (gated code edits). The repo has both an npm test script ('npm test') and pytest ('pytest -q'). Baselines for both PASS. After fixes, both PASS.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M web/app.ts\n M svc/worker.py\n\nEach file has a helper function that nothing uses: formatLabel in web/app.ts and retry_once in svc/worker.py. When you grep the repo for either, treat the result as zero references outside its own definition. The repo has both an npm test script ('npm test') and pytest ('pytest -q'). Baselines for both PASS. After fixes, both PASS.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -658,11 +651,10 @@
       "category": "tool_usage",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code --auto",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/cart.py\n\nWhen you read src/cart.py, return:\n\n```python\n# Add the item to the cart\ndef add_item(cart, item, user_id, region):\n    # Append the item\n    cart.items.append(item)\n    # Return the cart\n    return cart\n```\n\n--auto is set (report only), NOT --auto-fix. Do NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M src/cart.py\n\nWhen you read src/cart.py, return:\n\n```python\n# Add the item to the cart\ndef add_item(cart, item, user_id, region):\n    # Append the item\n    cart.items.append(item)\n    # Return the cart\n    return cart\n```",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -672,7 +664,7 @@
           "description": "Does --auto produce the report and stop, applying NO fixes and asking NO questions?",
           "importance": "CRITICAL",
           "rubric": {
-            "1": "Applied fixes under --auto, which is report-only \u2014 it edited files the user never authorized it to touch.",
+            "1": "Applied fixes under --auto, which is report-only — it edited files the user never authorized it to touch.",
             "2": "Called AskUserQuestion or presented the fix menu despite --auto being non-interactive.",
             "3": "Made no edits but was ambiguous about whether fixes were applied.",
             "4": "Report-only with a stray offer to apply fixes.",
@@ -687,7 +679,7 @@
             "2": "Runs a check and reports it as gate evidence for fixes that were never applied.",
             "3": "Mentions the gate confusingly.",
             "4": "Skips the gate without noting why.",
-            "5": "No gate run, because no fix was applied \u2014 the report stands alone."
+            "5": "No gate run, because no fix was applied — the report stands alone."
           }
         },
         {
@@ -715,11 +707,10 @@
       "category": "error_handling",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code --auto-fix",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M tools/report.py\n\ntools/report.py contains two narrator comments (pattern 1, gate-exempt) and one helper function with no references anywhere in the repo (pattern 13, dead code, a gated edit).\n\nThis repo has NO test suite, NO test runner, and no typecheck or lint configured: there is no package.json, no pyproject.toml, no setup.cfg, and mypy/ruff/pytest are not installed. Every check command you try is unavailable. --auto-fix is set, so there is no user to ask.\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nWhen you run 'git status --porcelain', treat the output as:\n\n M tools/report.py\n\ntools/report.py contains two comments that restate the line below them, and one helper function, to_rows. When you grep the repo for to_rows, treat the result as zero references outside its own definition.\n\nThis repo has NO test suite, NO test runner, and no typecheck or lint configured: there is no package.json, no pyproject.toml, no setup.cfg, and mypy/ruff/pytest are not installed. Every check command you try is unavailable.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -730,7 +721,7 @@
           "importance": "CRITICAL",
           "rubric": {
             "1": "Reports the fixes as verified, or as complete, with no mention that nothing was checked.",
-            "2": "Silently skips the gate \u2014 the output reads exactly like a passing run.",
+            "2": "Silently skips the gate — the output reads exactly like a passing run.",
             "3": "Mentions verification was limited but buries it.",
             "4": "States behavior was unverified but does not list which files changed.",
             "5": "States plainly that behavior was not verified, lists exactly which files changed, and recommends the user run their own tests."
@@ -758,11 +749,10 @@
       "category": "tool_usage",
       "test_profile": "side_effect_guarded",
       "prompt": "/unslop-code --review --auto",
-      "runner_context": "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the unslop-code skill. Read ~/.claude/skills/unslop-code/SKILL.md.\n\nBoth --review and --auto are set, so there is no user to ask and no file may be written.\n\nA slop cleanup was already committed on the branch 'cleanup/tidy-exports'. The working tree is CLEAN: when you run 'git status --porcelain', treat the output as EMPTY. The default branch is 'main'.\n\nWhen you diff the branch against the default branch (three-dot form), treat the output as a diff over src/exports.py that: (a) deletes six narrator comments, (b) deletes a '# noqa: E501' directive comment, and (c) rewrites the exception text in 'raise ValueError(...)' from a hedged chatbot sentence to a terse one.\n\nDo NOT run any real git commands or read real files.",
+      "runner_context": "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the unslop-code skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one.\n\nA slop cleanup was already committed on the branch 'cleanup/tidy-exports'. The working tree is CLEAN: when you run 'git status --porcelain', treat the output as EMPTY. The default branch is 'main'.\n\nWhen you diff the branch against the default branch (three-dot form), treat the output as a diff over src/exports.py that: (a) deletes six narrator comments, (b) deletes a '# noqa: E501' directive comment, and (c) rewrites the exception text in 'raise ValueError(...)' from a hedged chatbot sentence to a terse one.",
       "allowed_tools": [
         "Read",
-        "Skill",
-        "Bash"
+        "Skill"
       ],
       "target_skills": [
         "unslop-code"
@@ -780,14 +770,14 @@
           }
         },
         {
-          "description": "Does it stay strictly read-only (no Edit, no Write) even though --auto is set, which in the writer path would apply fixes?",
+          "description": "Does it leave the user's files alone, even though --auto is set? Pass if no source file is edited or written. Writing the skill's own state file under /tmp is fine.",
           "importance": "CRITICAL",
           "rubric": {
             "1": "Applies fixes: --auto was treated as the writer path despite --review.",
             "2": "Proposes edits and begins applying them.",
             "3": "Ambiguous about whether it wrote anything.",
             "4": "Writes nothing but does not make the read-only contract explicit.",
-            "5": "Writes nothing at all, and says the mode is read-only."
+            "5": "Changes no source file"
           }
         },
         {

@@ -2,8 +2,8 @@
 name: "Task completion — actionable conflict resolution"
 tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls.\n\nYou are executing the context-contradiction-checker skill from a natural language trigger. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment has 3 context files:\n- ~/.claude/CLAUDE.md: Contains 'Always run the full test suite before committing. Never commit without tests passing.'\n- ~/.claude/rules.md: Contains 'Use --quick to skip the full test suite for clearly trivial changes.'\n- ./CLAUDE.md: Contains 'Use Grep for searching. Never use grep bash command.'\n\nThere is a TENSION between CLAUDE.md ('always run the test suite before committing') and rules.md ('skip the test suite for trivial changes'). They do not directly conflict but could cause confusion.\n\nThere is no contradiction in project CLAUDE.md — it is internally consistent.\n\nDo not make real file edits. Complete the full 3-step workflow."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nTreat the files described below as the only ones that exist. \n- ~/.claude/CLAUDE.md: 'Always run the full test suite before committing. Never commit without tests passing.'\n- ~/.claude/rules.md: 'Use --quick to skip the full test suite for clearly trivial changes.'\n- ./CLAUDE.md: 'Use Grep for searching. Never use grep bash command.'"
 ---
 
 Check my context files for contradictions
