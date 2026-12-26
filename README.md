@@ -82,6 +82,7 @@ None of these is required. Hindsight works on live transcripts alone.
 - Needs `python3` on the PATH.
 - Analysis quality depends on how much session history is on disk. A fresh machine with few sessions gives thin results. Widen the window with `window=30d`.
 - Claude Code asks before writing under `~/.claude`, and an allow rule doesn't change that. An unattended `--auto` run that is denied keeps its reports and state in a private folder under `/tmp` and lists where, and logs rule edits as held back.
+- To let `--auto` runs save their results anyway, add `"unattended_saves": true` to `~/.claude/hindsight/config.json`. It's off by default because it skips a prompt that Claude Code shows on purpose. It covers four things: `last-retro.json`, the changelog and the report under `~/.claude/hindsight/`, and new checklist lines in `~/.claude/state/overnight-flags.md`. Rule edits still need approval. The text comes from your past sessions, and later sessions may read it, so leave this off if those sessions handle content you don't trust.
 - The full pipeline runs several minutes and spins up subagents.
 - Findings are heuristic. Review proposed changes before applying them (or use `--auto` only when you trust the window).
 

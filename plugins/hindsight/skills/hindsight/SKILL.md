@@ -35,6 +35,7 @@ Rule files are where your standing instructions live, and where hindsight propos
 ```
 
 - `rule_files` maps each file to what belongs in it. Promoted rules go to the file whose purpose fits, and these are the only files `--rules-only` edits.
+- `unattended_saves` (optional, off by default): set it to `true` to let `--auto` runs save their results under `~/.claude` without asking (see [Saving under `~/.claude`](#workflow-state)). Only the user turns this on. Never add it or suggest a run needs it to continue.
 - `context_files` are scanned for staleness and contradictions next to the rule files. No `--auto` run edits them. A file in both lists counts as a context file.
 
 Paths must be absolute or start with `~/`. Phase 0 resolves the config with `scripts/hindsight_config.py`, which reports a `status`:
@@ -109,6 +110,19 @@ The session ID is `${CLAUDE_SESSION_ID}`; if that shows a variable, run exactly 
 Use Read and Write for the state file and everything else in `/tmp`. Shell commands on paths outside the project need approval each time, whatever `allowed-tools` says.
 
 **Saving under `~/.claude`:** Claude Code asks before any Write or Edit there, whatever `allowed-tools` says, so an unattended run may be denied. If a file for `~/.claude` can't be saved, write it to `${RUN_DIR}/` under the same filename, use that copy for the rest of the run, and list its path under "Not saved" at the end of your report. Never report a denied save or rule edit as done. A rule edit that is denied counts as held back, not applied.
+
+**If `auto` and `config.unattended_saves` are both true,** save these four another way. The user has allowed it for them only. Write each to `${RUN_DIR}/` first, or on a resumed run carry on with the draft already there instead of writing a new one. Then run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" save <kind> <that file>`, which prints where it went. Save each one once, when it's final:
+
+| Kind | File | What it does |
+|---|---|---|
+| `flags` | lines for `overnight-flags.md`, one `- [ ] [SEV] ...` each, where `SEV` is `LOW`, `MED`, `HIGH`, `CRIT` or `DISCUSS` | Adds them under `## Hindsight`, skipping any already in that section |
+| `report` | the full report | Writes a new file, never over an earlier one. Saving the same text again changes nothing |
+| `changelog` | the changelog | The same |
+| `last-retro` | `last-retro.json` | Replaces the last run's results |
+
+Save the report last, so its "Not saved" list is complete: after 3e step 3, or at the end of 3f if `viz` is true.
+
+If `save flags` rejects a line's format, correct that line and run it again. If a save fails for any other reason, treat that file as a denied save. Never use `save` in an interactive run: there, a denied save means the user said no.
 
 Use a separate run folder for each run, including multiple runs in one session or runs dispatched by `/rem-sleep`.
 
@@ -320,7 +334,7 @@ An AUTO_APPLY finding starts as `"done"`: `"applied"` if Phase 2 did it, `"skipp
 - **Right after each step,** set its `done` to true. Once every step is done, set `status` to `"done"` and `disposition` to `"applied"`, or to `"discussed"` if any part of it was held back or logged for later.
 - **In interactive mode,** Skip is `"done"` and `"skipped"` straight away. Discuss stays `"started"`, with no steps until you agree on a change, and becomes `"done"` only when the discussion ends: `"applied"` if it led to a change, otherwise `"discussed"`.
 
-**If `phase3.json` exists when Phase 3 begins, you are resuming.** Don't rewrite it, and don't act on `"done"` findings. A `"started"` finding with no steps is an open discussion: reopen it with the user. For any other `"started"` one, check each step that isn't done against its `target`. For flag lines only, also check the copy in `${RUN_DIR}/`. A rule edit counts only if it's in the real file:
+**If `phase3.json` exists when Phase 3 begins, you are resuming.** Don't rewrite it, and don't act on `"done"` findings. A `"started"` finding with no steps is an open discussion: reopen it with the user. For any other `"started"` one, check each step that isn't done against its `target`. For flag lines only, also check the copy in `${RUN_DIR}/`, unless `auto` and `config.unattended_saves` are both true. Then the copy is written before every save and doesn't show that one happened. Add the line of every unfinished flag step to it, if missing (create the file if there is none), and run `save flags` on it again, which skips lines already saved. Mark a step done once its line is in `overnight-flags.md`. If the save fails, its line in the copy counts instead, and the copy goes under "Not saved". A rule edit counts only if it's in the real file:
 - The change is there: mark the step done. Don't make it again.
 - It isn't there at all: make it now, or log its flag line if it's denied.
 - It's partly there, or you can't tell: leave the file alone, don't do the finding's later steps, and say so in the report. In auto mode, also replace the steps not yet done with a flag line for the finding and write it, unless the unclear step is itself a flag line. Then mark the finding `"done"` and `"discussed"`.
@@ -414,7 +428,7 @@ Format rules:
    - [ ] [CRIT] <category>: <pattern> — <proposed_action>
    ```
 3. Append all DISCUSS-tier findings, regardless of severity, to the same section as `- [ ] [DISCUSS] <category>: <pattern> — <proposed_action>`. Set their `disposition` to `"discussed"` so they remain queued for human review.
-4. Write the full report to `~/.claude/hindsight/reports/YYYY-MM-DD-hindsight.md` (same as the Level 3 "Full report" path in 3e). Do not wait for user input.
+4. Write the full report to `~/.claude/hindsight/reports/YYYY-MM-DD-hindsight.md` (same as the Level 3 "Full report" path in 3e). With `config.unattended_saves` on, write only the draft in `${RUN_DIR}/` now, and save it last. Do not wait for user input.
 5. Proceed directly to 3e wrap-up.
 
 **If `auto=false` (interactive mode, default):** Follow the full interactive flow below.
@@ -529,7 +543,7 @@ The `all_findings` array captures every finding with its final disposition, evid
 
 Store skipped findings in `unresolved_findings` for the next run's recurrence check. Increase recurring findings one severity level, capped at HIGH; persistence alone cannot make a finding CRITICAL. Drop findings absent from the new window.
 
-3. Verify both files were written by reading the first line of each (issue both Read calls in a single message). If either was denied, follow "Saving under `~/.claude`" above.
+3. Verify both files were written by reading the first line of each (issue both Read calls in a single message). If either was denied, follow "Saving under `~/.claude`" above. If the report is still a draft, add anything not saved to it, then save it, unless `viz` is true.
 
 **Level 3: Full report (on user request):**
 
@@ -541,7 +555,9 @@ Write `~/.claude/hindsight/reports/YYYY-MM-DD-hindsight.md` containing:
 
 #### 3f. Visual Report (only if --viz flag is set)
 
-Read [references/visual-report.md](references/visual-report.md) before this phase for the HTML specification, styles, save flow, and validation. Set `phase3f` to `"in_progress"` when you start, and to `"done"` only once the report is saved and checked. Read the findings from `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`. The copy in the run folder exists only when this run's save was denied, and the other file is then from an earlier run.
+Read [references/visual-report.md](references/visual-report.md) before this phase for the HTML specification, styles, save flow, and validation. Set `phase3f` to `"in_progress"` when you start, and to `"done"` only once the report is saved and checked. Read the findings from `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`. If this run left a copy in the run folder, it holds this run's results, and the other file may be from an earlier run.
+
+If `auto` and `config.unattended_saves` are both true, the main report is still a draft. Write the HTML report first; `save` doesn't cover it, so it may be denied. Then add anything not saved to the main report, save it, and set `phase3f` to `"done"`, even if the HTML report was denied.
 
 ## Error Handling
 
