@@ -130,6 +130,8 @@ Set `window`, `tone`, `focus`, `viz`, `auto` and `rules_only` from the parsed ar
 - `phase1_5.json`: `collection_results`
 - `phase2.json`: `synthesis_results`
 
+Phase 3 keeps a running record in `phase3.json` instead (see [Action record](#action-record)).
+
 Update each step to `"in_progress"` then `"done"` as you go. Track open questions. Before any exit, re-read: if `open_questions` has items answerable with another search/read/tool call, keep going. On re-entry, skip done steps.
 
 **Gate events:** At each phase transition, append a gate event to `gates[]`:
@@ -305,6 +307,26 @@ synthesis_results: {
 
 ### Phase 3: Report + Action (Interactive)
 
+#### Action record
+
+A run compacted partway through Phase 3 must not repeat what it already did. Before 3a, write `${RUN_DIR}/phase3.json` with one entry per Phase 2 finding:
+```json
+{"findings": [{"id": 1, "category": "<key>", "pattern": "<description>", "status": "pending", "disposition": null, "steps": []}]}
+```
+An AUTO_APPLY finding starts as `"done"`: `"applied"` if Phase 2 did it, `"skipped"` if it was denied or failed.
+
+- **Before acting on a finding,** set its `status` to `"started"` and list every step in `steps`, each as `{"target": "<file or memory ID>", "change": "<exact text to add, or what to edit or remove>", "done": false}`. A rule move has two steps: add it to the new file, then remove it from the old one. A promotion has one for the rule, then one for each memory to delete. Lines for `overnight-flags.md` are steps too. When several findings go into one write, start them all together. Also add an entry, with a `category` of `"config"`, for each `config` line you log.
+- **If an edit falls back to a flag line** (its backup failed or it was denied), replace the steps not yet done with one for that line before you write it.
+- **Right after each step,** set its `done` to true. Once every step is done, set `status` to `"done"` and `disposition` to `"applied"`, or to `"discussed"` if any part of it was held back or logged for later.
+- **In interactive mode,** Skip is `"done"` and `"skipped"` straight away. Discuss stays `"started"`, with no steps until you agree on a change, and becomes `"done"` only when the discussion ends: `"applied"` if it led to a change, otherwise `"discussed"`.
+
+**If `phase3.json` exists when Phase 3 begins, you are resuming.** Don't rewrite it, and don't act on `"done"` findings. A `"started"` finding with no steps is an open discussion: reopen it with the user. For any other `"started"` one, check each step that isn't done against its `target`. For flag lines only, also check the copy in `${RUN_DIR}/`. A rule edit counts only if it's in the real file:
+- The change is there: mark the step done. Don't make it again.
+- It isn't there at all: make it now, or log its flag line if it's denied.
+- It's partly there, or you can't tell: leave the file alone, don't do the finding's later steps, and say so in the report. In auto mode, also replace the steps not yet done with a flag line for the finding and write it, unless the unclear step is itself a flag line. Then mark the finding `"done"` and `"discussed"`.
+
+Then carry on with the `"pending"` ones. Take every count and disposition in 3c and 3e from this file, not from memory.
+
 #### 3a. Logo + Stats Header
 
 Open the report with this branded header. **All fields are mandatory**: fill every slot from the parsed arguments and Phase 2 synthesis data:
@@ -368,7 +390,7 @@ Format rules:
 - **Line 2:** One-sentence pattern description, indented
 - **Line 3:** `→ Apply/Discuss/Skip: <action summary>`, indented
 - Blank line between findings
-- Mark AUTO_APPLY items with `✓ Auto-applied` on line 3
+- Mark AUTO_APPLY items that were applied with `✓ Auto-applied` on line 3
 - **Carry-forward findings:** Append `↑` to severity tag (eg `[HIGH↑]`) and add an extra line: `↑ Carried from last retro (was <original>, bumped after <N> runs)`. This signals the pattern is persistent and getting worse.
 
 #### 3c. Navigation (Interactive) or Auto-Apply (Auto Mode)
@@ -384,7 +406,7 @@ Format rules:
 
    Before the first auto-edit to any file, run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" backup <file>`. It prints the backup's location and never overwrites an earlier one. If it exits non-zero, do not edit that file.
 
-   For each applied finding, log: `[AUTO-APPLIED] #N [SEV] <category>: <action taken>`. Append every finding held back by a limit or a failed backup to the `## Hindsight` section as `- [ ] [SEV] <category>: <pattern> — <proposed_action>` (step 2's format). If `config.status` is `invalid`, also append `- [ ] [HIGH] config: <error>`. Append `- [ ] [HIGH] config: <path> does not exist` for each path in `config.missing_files`.
+   For each applied finding, log: `[AUTO-APPLIED] #N [SEV] <category>: <action taken>`. Append every finding held back by a limit, a failed backup or a denied edit to the `## Hindsight` section as `- [ ] [SEV] <category>: <pattern> — <proposed_action>` (step 2's format). If `config.status` is `invalid`, also append `- [ ] [HIGH] config: <error>`. Append `- [ ] [HIGH] config: <path> does not exist` for each path in `config.missing_files`.
 2. Collect all HIGH and CRITICAL severity NEEDS_APPROVAL findings. Append them to `~/.claude/state/overnight-flags.md` under a `## Hindsight` section (create the section if not present; do not overwrite existing content in the file: append only):
    ```markdown
    ## Hindsight
@@ -393,7 +415,7 @@ Format rules:
    ```
 3. Append all DISCUSS-tier findings, regardless of severity, to the same section as `- [ ] [DISCUSS] <category>: <pattern> — <proposed_action>`. Set their `disposition` to `"discussed"` so they remain queued for human review.
 4. Write the full report to `~/.claude/hindsight/reports/YYYY-MM-DD-hindsight.md` (same as the Level 3 "Full report" path in 3e). Do not wait for user input.
-5. Proceed directly to 3e wrap-up with `applied = <count of auto-applied>`, `skipped = 0`, `discussed = <count of every finding flagged to overnight-flags.md>`.
+5. Proceed directly to 3e wrap-up.
 
 **If `auto=false` (interactive mode, default):** Follow the full interactive flow below.
 
@@ -446,7 +468,7 @@ After the user selects an action, automatically present the next unreviewed find
 
 #### 3e. Wrap-up
 
-When the user selects "Done" or all findings are processed:
+When the user selects "Done" or all findings are processed, close what is still open in `phase3.json`: a `"pending"` finding becomes `"done"` and `"skipped"`, and an open discussion becomes `"done"` and `"discussed"`. Then count `applied`, `skipped` and `discussed` from that file, leaving out `config` entries, and:
 
 1. Show a final summary:
 ```
@@ -534,7 +556,7 @@ Read [references/visual-report.md](references/visual-report.md) before this phas
 After context compaction:
 1. Re-read this file. A copy read from disk shows `${CLAUDE_SESSION_ID}` and `${CLAUDE_SKILL_DIR}` unfilled: get the first with `printenv CLAUDE_CODE_SESSION_ID`, and use the directory that holds this file for the second.
 2. Find the workflow state file with `latest-run` (see Workflow State) and re-read it to determine current step
-3. Re-read the handoff files of the finished phases from `${RUN_DIR}/` (see Workflow State), and `${RUN_DIR}/hindsight_*.json` if fallback mode wrote them (fingerprints, sessions, memory, workspace manifest)
+3. Re-read the handoff files of the finished phases from `${RUN_DIR}/` (see Workflow State), `${RUN_DIR}/phase3.json` if it exists, and `${RUN_DIR}/hindsight_*.json` if fallback mode wrote them (fingerprints, sessions, memory, workspace manifest)
 4. Re-read `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`, even if it was loaded before compaction. Until Phase 3e saves this run's results, that file is the previous run's.
 5. Skip completed phases and resume the first pending or in-progress step.
 
