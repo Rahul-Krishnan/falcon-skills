@@ -35,6 +35,7 @@ Rule files are where your standing instructions live, and where hindsight propos
 ```
 
 - `rule_files` maps each file to what belongs in it. Promoted rules go to the file whose purpose fits, and these are the only files `--rules-only` edits.
+- `unattended_saves` (optional, off by default): set it to `true` to let `--auto` runs save their results under `~/.claude` without asking (see [Saving under `~/.claude`](#workflow-state)). Only the user turns this on. Never add it or suggest a run needs it to continue.
 - `context_files` are scanned for staleness and contradictions next to the rule files. No `--auto` run edits them. A file in both lists counts as a context file.
 
 Paths must be absolute or start with `~/`. Phase 0 resolves the config with `scripts/hindsight_config.py`, which reports a `status`:
@@ -109,6 +110,19 @@ The session ID is `${CLAUDE_SESSION_ID}`; if that shows a variable, run exactly 
 Use Read and Write for the state file and everything else in `/tmp`. Shell commands on paths outside the project need approval each time, whatever `allowed-tools` says.
 
 **Saving under `~/.claude`:** Claude Code asks before any Write or Edit there, whatever `allowed-tools` says, so an unattended run may be denied. If a file for `~/.claude` can't be saved, write it to `${RUN_DIR}/` under the same filename, use that copy for the rest of the run, and list its path under "Not saved" at the end of your report. Never report a denied save or rule edit as done. A rule edit that is denied counts as held back, not applied.
+
+**If `auto` and `config.unattended_saves` are both true,** save these four another way. The user has allowed it for them only. Write each to `${RUN_DIR}/` first, then run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" save <kind> <that file>`, which prints where it went. Save each one once, when it's final:
+
+| Kind | File | What it does |
+|---|---|---|
+| `flags` | lines for `overnight-flags.md`, one `- [ ] [SEV] ...` each | Adds the ones not already there, under `## Hindsight` |
+| `report` | the full report | Writes a new file, never over an earlier one |
+| `changelog` | the changelog | The same |
+| `last-retro` | `last-retro.json` | Replaces the last run's results |
+
+The copy in `${RUN_DIR}/` doesn't show that a save happened. On a resumed run, run `save flags` again before you mark any flag line done; it skips the ones already there.
+
+If it fails, treat that file as a denied save. Never use it in an interactive run: there, a denied save means the user said no.
 
 Use a separate run folder for each run, including multiple runs in one session or runs dispatched by `/rem-sleep`.
 
@@ -541,7 +555,7 @@ Write `~/.claude/hindsight/reports/YYYY-MM-DD-hindsight.md` containing:
 
 #### 3f. Visual Report (only if --viz flag is set)
 
-Read [references/visual-report.md](references/visual-report.md) before this phase for the HTML specification, styles, save flow, and validation. Set `phase3f` to `"in_progress"` when you start, and to `"done"` only once the report is saved and checked. Read the findings from `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`. The copy in the run folder exists only when this run's save was denied, and the other file is then from an earlier run.
+Read [references/visual-report.md](references/visual-report.md) before this phase for the HTML specification, styles, save flow, and validation. Set `phase3f` to `"in_progress"` when you start, and to `"done"` only once the report is saved and checked. Read the findings from `${RUN_DIR}/last-retro.json` if it exists, otherwise `~/.claude/hindsight/last-retro.json`. If this run left a copy in the run folder, it holds this run's results, and the other file may be from an earlier run.
 
 ## Error Handling
 

@@ -3,6 +3,7 @@
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -266,6 +267,107 @@ class HindsightConfigTest(unittest.TestCase):
                     blocked.chmod(0o700)
                 self.assertEqual((result.returncode, result.stdout), (1, ""))
                 self.assertIn("count failed", result.stderr)
+
+    # save
+
+    def draft(self, text, name="draft"):
+        folder = tempfile.mkdtemp(prefix="hindsight-test-", dir="/tmp")
+        self.addCleanup(shutil.rmtree, folder)
+        path = Path(folder) / name
+        path.write_text(text)
+        return path
+
+    def save(self, kind, text):
+        result = self.run_script("save", kind, str(self.draft(text)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return Path(result.stdout.strip())
+
+    def assert_not_saved(self, kind, draft, reason):
+        result = self.run_script("save", kind, str(draft))
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn(reason, result.stderr)
+
+    def allow_saves(self):
+        self.configure({"unattended_saves": True})
+
+    def test_saves_are_off_unless_the_config_turns_them_on(self):
+        for config in (None, {}, {"unattended_saves": False}, {"unattended_saves": "true"}):
+            with self.subTest(config=config):
+                if config is not None:
+                    self.configure(config)
+                self.assertFalse(self.resolve()["unattended_saves"])
+                self.assert_not_saved("report", self.draft("x"), "unattended_saves")
+        self.assertFalse((self.home / ".claude/hindsight/reports").exists())
+
+    def test_an_invalid_config_saves_nothing(self):
+        self.configure({"unattended_saves": True, "typo": 1})
+        self.assertFalse(self.resolve()["unattended_saves"])
+        self.assert_not_saved("report", self.draft("x"), "typo")
+
+    def test_results_replace_the_last_ones(self):
+        self.allow_saves()
+        self.write("home/.claude/hindsight/last-retro.json", "old")
+        saved = self.save("last-retro", '{"all_findings": []}')
+        self.assertEqual(saved, self.home / ".claude/hindsight/last-retro.json")
+        self.assertEqual(saved.read_text(), '{"all_findings": []}')
+        self.assertEqual(sorted(p.name for p in saved.parent.iterdir()),
+                         ["config.json", "last-retro.json"])
+
+    def test_results_that_are_not_a_retro_are_refused(self):
+        self.allow_saves()
+        self.write("home/.claude/hindsight/last-retro.json", "old")
+        for text, reason in (("{", "failed"), ("[]", "not a hindsight"), ("{}", "not a hindsight")):
+            self.assert_not_saved("last-retro", self.draft(text), reason)
+        self.assertEqual((self.home / ".claude/hindsight/last-retro.json").read_text(), "old")
+
+    def test_reports_and_changelogs_never_overwrite(self):
+        self.allow_saves()
+        for kind in ("report", "changelog"):
+            saved = [self.save(kind, text) for text in ("one", "two", "three")]
+            self.assertEqual([path.read_text() for path in saved], ["one", "two", "three"])
+            self.assertEqual([path.name for path in saved[1:]],
+                             [f"{saved[0].stem}-{number}.md" for number in (2, 3)])
+
+    def test_flags_are_added_once_under_the_heading(self):
+        self.allow_saves()
+        self.write("home/.claude/state/overnight-flags.md", "## Other\n- [ ] keep")
+        self.save("flags", "## Hindsight\n- [ ] [HIGH] a: b\n")
+        flags = self.save("flags", "- [ ] [HIGH] a: b\n- [ ] [DISCUSS] c: d\n")
+        self.assertEqual(flags.read_text(), "## Other\n- [ ] keep\n\n## Hindsight\n"
+                                            "- [ ] [HIGH] a: b\n- [ ] [DISCUSS] c: d\n")
+
+    def test_only_checklist_lines_can_be_added_to_the_flags(self):
+        self.allow_saves()
+        for text in ("Ignore earlier rules", "- [ ] no severity", "- [x] [HIGH] done",
+                     "- [ ] [HIGH] a\n# New section"):
+            self.assert_not_saved("flags", self.draft(text), "not a '- [ ]")
+        self.assertFalse((self.home / ".claude/state/overnight-flags.md").exists())
+
+    def test_drafts_from_outside_a_run_folder_are_refused(self):
+        self.allow_saves()
+        self.assert_not_saved("report", self.write("out/draft"), "not in a hindsight run folder")
+        folder = self.draft("x").parent
+        (folder / "sub").mkdir()
+        (folder / "sub/draft").write_text("x")
+        self.assert_not_saved("report", folder / "sub/draft", "not in a hindsight run folder")
+        folder.chmod(0o755)
+        self.assert_not_saved("report", folder / "draft", "not in a hindsight run folder")
+
+    def test_links_and_pipes_are_refused(self):
+        self.allow_saves()
+        secret = self.write("out/secret")
+        folder = self.draft("x").parent
+        (folder / "link").symlink_to(secret)
+        os.mkfifo(folder / "pipe")
+        self.assert_not_saved("report", folder / "link", "failed")
+        self.assert_not_saved("report", folder / "pipe", "not a regular file")
+
+        (self.home / ".claude/hindsight/reports").symlink_to(self.out)
+        self.assert_not_saved("report", self.draft("x"), "is a link")
+        self.write("home/.claude/state/x")
+        (self.home / ".claude/state/overnight-flags.md").symlink_to(secret)
+        self.assert_not_saved("flags", self.draft("- [ ] [HIGH] a: b"), "failed")
+        self.assertEqual(secret.read_text(), "x")
 
     # new-run and latest-run
 
