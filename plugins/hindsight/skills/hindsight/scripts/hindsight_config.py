@@ -9,6 +9,8 @@
   hindsight_config.py count            print how many transcripts and fingerprints exist
   hindsight_config.py new-run ID       create a private folder for a run in session ID and
                                        print its path
+  hindsight_config.py save KIND FILE   copy a results file from a run's folder to its place under
+                                       ~/.claude, if the config has "unattended_saves": true
   hindsight_config.py latest-run ID    print the state file of session ID's newest run, or
                                        nothing if that run is finished
 
@@ -23,6 +25,7 @@ import datetime
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -30,6 +33,9 @@ STATE_DIR = Path("~/.claude/hindsight").expanduser()
 CONFIG = STATE_DIR / "config.json"
 DEFAULT_RULE_FILE = "~/.claude/CLAUDE.md"
 DEFAULT_PURPOSE = "all standing rules"
+FLAGS = Path("~/.claude/state/overnight-flags.md").expanduser()
+FLAGS_HEADING = "## Hindsight"
+FLAG = re.compile(r"- \[ \] \[(LOW|MED|MEDIUM|HIGH|CRIT|CRITICAL|DISCUSS)\] \S.*")
 
 
 def same_file(first, second):
@@ -60,7 +66,7 @@ def absolute(value, field):
 def parse(config):
     if not isinstance(config, dict):
         raise ValueError("the config must be a JSON object")
-    unknown = sorted(config.keys() - {"rule_files", "context_files"})
+    unknown = sorted(config.keys() - {"rule_files", "context_files", "unattended_saves"})
     if unknown:
         raise ValueError(f"unknown keys: {', '.join(map(repr, unknown))}")
 
@@ -70,6 +76,10 @@ def parse(config):
     context = config.get("context_files", [])
     if not isinstance(context, list):
         raise ValueError("'context_files' must be a list of paths")
+
+    unattended_saves = config.get("unattended_saves", False)
+    if not isinstance(unattended_saves, bool):
+        raise ValueError("'unattended_saves' must be true or false")
 
     context_files = [absolute(path, "context_files") for path in context]
     rule_files = {absolute(path, "rule_files"): purpose for path, purpose in rules.items()}
@@ -81,6 +91,7 @@ def parse(config):
         "context_files": context_files,
         "missing_files": [path for path in [*rule_files, *context_files]
                           if not os.path.exists(path) and not same_file(path, default)],
+        "unattended_saves": unattended_saves,
     }
 
 
@@ -91,7 +102,8 @@ def resolve():
         parsed = parse(json.loads(CONFIG.read_text(encoding="utf-8")))
     except (OSError, ValueError, RecursionError) as error:
         return {"status": "invalid", "error": f"{CONFIG}: {error}",
-                "rule_files": {}, "context_files": [], "missing_files": []}
+                "rule_files": {}, "context_files": [], "missing_files": [],
+                "unattended_saves": False}
     return {"status": "ok", "error": None, **parsed}
 
 
@@ -105,16 +117,97 @@ def backup(source):
         return
     target = STATE_DIR / "backups" / datetime.date.today().isoformat() / source.relative_to("/")
     target.parent.mkdir(parents=True, exist_ok=True)
-    content = source.read_bytes()
+    print(write_numbered(target, source.read_bytes()))
+
+
+def write_numbered(target, content):
+    """Write to target, or to target.1 and up if it's taken, and return the path used."""
     copy, number = target, 0
     while True:
         try:
             write_private(copy, content)
-            break
+            return copy
         except FileExistsError:
             number += 1
             copy = target.with_name(f"{target.name}.{number}")
-    print(copy)
+
+
+def read_draft(path):
+    """Read a file that sits directly in one of this account's run folders."""
+    path = Path(os.path.abspath(path))
+    folder = path.parent.lstat()
+    if (os.path.realpath(path.parent.parent) != os.path.realpath("/tmp")
+            or not path.parent.name.startswith("hindsight-")
+            or not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.getuid()
+            or stat.S_IMODE(folder.st_mode) & 0o077):
+        raise ValueError(f"{path} is not in a hindsight run folder")
+    # O_NONBLOCK so that a named pipe can't hang the run.
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with open(descriptor, "rb") as handle:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError(f"{path} is not a regular file")
+        return handle.read().decode("utf-8")
+
+
+def refuse_link(path):
+    if path.is_symlink():
+        raise ValueError(f"{path} is a link")
+
+
+def append_flags(draft):
+    """Add the draft's checklist lines to the flags file, skipping any already in it."""
+    lines = [line for line in draft.splitlines() if line.strip() and line != FLAGS_HEADING]
+    for line in lines:
+        if not FLAG.fullmatch(line):
+            raise ValueError(f"not a '- [ ] [SEVERITY] ...' line: {line!r}")
+    descriptor = os.open(FLAGS, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with open(descriptor, "r+", encoding="utf-8") as handle:
+        existing = handle.read()
+        present = existing.splitlines()
+        new = [line for line in dict.fromkeys(lines) if line not in present]
+        if not new:
+            return
+        headings = [line for line in present if re.match(r"#{1,2} ", line)]
+        text = "" if existing.endswith("\n") or not existing else "\n"
+        if not headings or headings[-1] != FLAGS_HEADING:
+            text += f"\n{FLAGS_HEADING}\n" if existing else f"{FLAGS_HEADING}\n"
+        handle.write(text + "\n".join(new) + "\n")
+
+
+def save(kind, draft):
+    """Copy a draft to the one place its kind belongs, and return that path."""
+    config = resolve()
+    if not config["unattended_saves"]:
+        raise ValueError(config["error"] or f'"unattended_saves" is not true in {CONFIG}')
+    content = read_draft(draft)
+    today = datetime.date.today().isoformat()
+    target = {"last-retro": STATE_DIR / "last-retro.json",
+              "changelog": STATE_DIR / "logs" / f"{today}-changes.md",
+              "report": STATE_DIR / "reports" / f"{today}-hindsight.md",
+              "flags": FLAGS}[kind]
+    for folder in {STATE_DIR, target.parent}:
+        refuse_link(folder)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    name = target.stem
+
+    if kind == "flags":
+        append_flags(content)
+    elif kind == "last-retro":
+        retro = json.loads(content)
+        if not isinstance(retro, dict) or not isinstance(retro.get("all_findings"), list):
+            raise ValueError(f"{draft} is not a hindsight results file")
+        temporary = write_numbered(target.with_name(f".{target.name}.new"), content.encode())
+        os.replace(temporary, target)  # replaces a link rather than following it
+    else:
+        number = 1
+        while True:
+            try:
+                write_private(target, content.encode())
+                break
+            except FileExistsError:
+                number += 1
+                target = target.with_name(f"{name}-{number}.md")
+    return target
 
 
 def collect(out_dir):
@@ -209,6 +302,9 @@ def main():
     commands.add_parser("backup").add_argument("file")
     commands.add_parser("collect").add_argument("--out-dir", required=True)
     commands.add_parser("count")
+    save_command = commands.add_parser("save")
+    save_command.add_argument("kind", choices=("last-retro", "changelog", "report", "flags"))
+    save_command.add_argument("file")
     for name in ("new-run", "latest-run"):
         run = commands.add_parser(name)
         run.add_argument("session")
@@ -220,6 +316,8 @@ def main():
             print(json.dumps(resolve(), indent=2))
         elif args.command == "backup":
             backup(args.file)
+        elif args.command == "save":
+            print(save(args.kind, args.file))
         elif args.command == "count":
             print(json.dumps(count()))
         elif args.command == "new-run":
