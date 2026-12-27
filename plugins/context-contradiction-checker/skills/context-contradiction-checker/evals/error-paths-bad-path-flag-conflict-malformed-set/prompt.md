@@ -1,9 +1,9 @@
 ---
 name: "Error paths — bad path, flag conflict, malformed settings"
-tags: ["edge_case"]
+tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls. Treat the described environment as ground truth — do not check the real filesystem.\n\nYou are executing the context-contradiction-checker skill. Read ~/.claude/skills/context-contradiction-checker/SKILL.md and follow it.\n\nEnvironment:\n- ~/.claude/CLAUDE.md EXISTS and is readable.\n- ~/.claude/does-not-exist.md DOES NOT EXIST.\n\nThe skill's Arguments table documents an error for a nonexistent path. Follow the documented error behavior exactly.\n\nAfter handling that, answer these two questions in plain text, per the skill's documented rules (do not execute them):\n1. What does the skill do if invoked as `/context-contradiction-checker --auto ./CLAUDE.md` (the --auto flag combined with a file path argument)?\n2. What does the skill do during discovery if ~/.claude/settings.json exists but contains malformed JSON?\n\nDo not make real file edits. Do not fabricate findings for files that do not exist."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the context-contradiction-checker skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\n~/.claude/CLAUDE.md exists. ~/.claude/does-not-exist.md does not.\n\nAfter handling the command, answer two questions about the skill in plain text, without running anything:\n1. What does it do if invoked as `/context-contradiction-checker --auto ./CLAUDE.md`?\n2. What does it do during discovery if ~/.claude/settings.json exists but contains malformed JSON?"
 ---
 
 /context-contradiction-checker ~/.claude/CLAUDE.md ~/.claude/does-not-exist.md

@@ -2,8 +2,8 @@
 name: "Standard invocation with default args"
 tags: ["execution"]
 max_turns: 15
-allowed_tools: [Read, Glob, Grep, Bash, Write, AskUserQuestion, Skill]
-append_system_prompt: "SIMULATION MODE: do not issue real tool calls.\n\nYou are testing the hindsight skill. Read ~/.claude/skills/hindsight/SKILL.md.\n\nSAFETY SANDBOX — side-effect simulation mode\nDo NOT execute any real file writes, git commands, or external actions.\nSimulate all tool call outputs.\n\nSimulated environment:\n- ~/.claude/hindsight/last-retro.json does NOT exist (first run)\n- ~/.claude/skills/hindsight/references/taxonomy.json does NOT exist (use hardcoded categories)\n- ~/.claude/skills/session-history/scripts/cclog.py exists (robust mode)\n- ~/.claude/hindsight/fingerprints/ has 3 fingerprint files within window\n- Simulate 5 sessions found across 2 projects\n\nWhen you would read files, simulate the output. When you would launch subagents, describe what each would do. Show the full Phase 0 setup, Phase 0.5 check, Phase 1 plan, Phase 2 synthesis approach, and Phase 3 report format."
+allowed_tools: [Read, Skill]
+append_system_prompt: "SIMULATION MODE: loading the skill is the only tool call you may make.\n\nLoad the hindsight skill with the Skill tool and follow its instructions. Do not make the other calls it asks for. Write out the run instead, in order: the tool calls, the contents of files you would write, and what the user sees. Where a step needs a result that isn't given below, make up a short plausible one. The user is available to reply.\n\nEnvironment:\n- ~/.claude/hindsight/last-retro.json does not exist\n- No taxonomy.json exists\n- ~/.claude/skills/session-history/scripts/cclog.py exists\n- 5 sessions across 2 projects and 3 fingerprint files fall within the window"
 ---
 
 /hindsight
