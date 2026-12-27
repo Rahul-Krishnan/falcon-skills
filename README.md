@@ -130,7 +130,7 @@ Your Claude Code context accretes. You add a rule to CLAUDE.md, another to a ski
 
 ### What it does
 
-- Scans every active context source at both layers, user and project: `CLAUDE.md`, `.llms/rules/*.md`, other `~/.claude/*.md` files, skills (`~/.claude/skills/` and `./.claude/skills/`), hooks, and `settings.json` / `settings.local.json` (hook triggers, tool permissions, behavioral flags). Cross-layer collisions, where a project rule quietly overrides a user rule, are the ones it most wants to catch.
+- Scans every active context source at both layers, user and project: `CLAUDE.md`, `./AGENTS.md`, `.claude/rules/*.md`, other `~/.claude/*.md` files, skills (`~/.claude/skills/` and `./.claude/skills/`), hooks, and `settings.json` / `settings.local.json` (hook triggers, tool permissions, behavioral flags). Cross-layer collisions, where a project rule quietly overrides a user rule, are the ones it most wants to catch.
 - Extracts the directives and groups them by topic.
 - Classifies each collision:
   - **CONFLICT**: two directives directly oppose each other ("always use tabs" vs "always use spaces").
