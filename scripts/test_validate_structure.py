@@ -197,6 +197,24 @@ def outcome_suite(case=None, **updates):
     return {"evals": suite}
 
 
+SKILL_GRADER = '''---
+type: tool_used
+tool: Skill
+input_match: '"skill"\\s*:\\s*"(?:[\\w-]+:)?demo"'
+weight: 1.0
+---
+'''
+
+
+def generated_case(grader=SKILL_GRADER, name="n", **case):
+    """A suite in demo-evals/ with one case and the files generated for it."""
+    files = {"skills/demo/evals/n/prompt.md": f'---\nname: "{name}"\n---\n\np\n'}
+    if grader:
+        files["skills/demo/evals/n/graders/00-loads-the-skill.md"] = grader
+    evals = {**GOOD_EVAL, "test_cases": [{**GOOD_EVAL["test_cases"][0], **case}]}
+    return {"evals": evals, "evals_dir": "demo-evals", "hook_files": files}
+
+
 # (description, tree kwargs, expected outcome)
 CASES = [
     ("a valid tree passes", {}, "pass"),
@@ -228,6 +246,24 @@ CASES = [
      {"hook_files": {"skills/demo/output/log.txt": "/Users/someone/x\n"}}, "pass"),
     ("paths under ~/.claude are portable and stay allowed",
      {"skill": GOOD_SKILL + "\nState lives in `~/.claude/demo/state.json`.\n"}, "pass"),
+
+    # Generated cases must check that the skill was loaded, when there is a call to find.
+    ("a generated case with the skill grader passes", generated_case(), "pass"),
+    ("a generated case lost its skill grader", generated_case(grader=None), "fail", "no 'tool_used' grader"),
+    ("the skill grader names another skill",
+     generated_case(grader=SKILL_GRADER.replace("demo", "demo2")), "fail", "no 'tool_used' grader"),
+    ("the skill grader matches any skill",
+     generated_case(grader=SKILL_GRADER.replace('(?:[\\w-]+:)?demo"', '')), "fail", "no 'tool_used' grader"),
+    ("the skill grader has a broken pattern",
+     generated_case(grader=SKILL_GRADER.replace("(?:", "(").replace(")?", "")), "fail", "no 'tool_used' grader"),
+    ("the skill grader looks at another tool",
+     generated_case(grader=SKILL_GRADER.replace("tool: Skill", "tool: Read")), "fail", "no 'tool_used' grader"),
+    ("a slash command case needs no skill grader", generated_case(grader=None, prompt="/demo x"), "pass"),
+    ("a slash command case has a skill grader", generated_case(prompt="/demo x"), "fail", "always fails"),
+    ("a case that doesn't target the skill needs no grader",
+     generated_case(grader=None, target_skills=["other"]), "pass"),
+    ("target_skills is a string", generated_case(target_skills="demo"), "fail", "must be a list"),
+    ("a case was never generated", generated_case(name="old"), "fail", "no generated case"),
 
     # Crashes: malformed JSON types must report a violation, never traceback.
     ("plugin.json is a list", {"plugin": [{"name": "demo"}]}, "fail"),
