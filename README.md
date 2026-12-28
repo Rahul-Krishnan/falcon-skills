@@ -550,6 +550,8 @@ Each generated case needs a `tool_used` grader that checks the skill was loaded,
 with a slash command, because Claude Code then loads the skill itself, with no Skill call to find,
 or when the case has a `target_skills` list without the skill. Run the suites with
 `claude plugin eval --ablation none`: by default, this grader is shown but doesn't count in the score.
+The `tags` line in each generated `prompt.md` must match the case's `category`, since
+`claude plugin eval --tag` picks cases by it. The validator checks that too.
 
 Unversioned suites retain their legacy contract: a `dimensions` block with exactly
 `task_completion`, `invocation`, `efficiency`, `best_practices`, and `business_impact`,
