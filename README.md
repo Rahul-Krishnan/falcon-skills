@@ -545,6 +545,12 @@ Hone uses `schema_version: 3` and `measurement: "outcomes"`. Each case declares
 unique, as are check IDs within a case. Simulation context starts with
 `SIMULATION MODE: do not issue real tool calls.` V3 has no weighted `dimensions`.
 
+Each generated case needs a `tool_used` grader that checks the skill was loaded, in
+`graders/00-loads-the-skill.md`. The validator checks for it. It isn't needed when the prompt starts
+with a slash command, because Claude Code then loads the skill itself, with no Skill call to find,
+or when the case has a `target_skills` list without the skill. Run the suites with
+`claude plugin eval --ablation none`: by default, this grader is shown but doesn't count in the score.
+
 Unversioned suites retain their legacy contract: a `dimensions` block with exactly
 `task_completion`, `invocation`, `efficiency`, `best_practices`, and `business_impact`,
 weighted to sum to 1.0. Their optional `required_present` and `required_absent` lists

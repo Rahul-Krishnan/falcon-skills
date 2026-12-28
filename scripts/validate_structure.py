@@ -329,6 +329,61 @@ def check_evals(skill_dir, name, v):
 
     check_test_cases(evals, data.get("test_cases"), v)
     check_dimensions(evals, data.get("dimensions"), v)
+    if evals.parent.name != "evals":
+        check_skill_graders(skill_dir / "evals", name, data.get("test_cases"), v)
+
+
+def loads_skill(grader, name):
+    """True if this grader file passes when the skill is loaded, and only then."""
+    fields, error = parse_frontmatter(grader)
+    if error or unquote(fields.get("type", "")) != "tool_used" or unquote(fields.get("tool", "")) != "Skill":
+        return False
+    try:
+        pattern = re.compile(unquote(fields.get("input_match", "")))
+    except re.error:
+        return False
+    wanted = (f'{{"skill":"{name}"}}', f'{{"skill": "{name}:{name}"}}')
+    others = ('{"skill": "other"}', f'{{"skill": "{name}-other"}}', f'{{"skill": "other-{name}"}}')
+    return all(map(pattern.search, wanted)) and not any(map(pattern.search, others))
+
+
+def check_skill_graders(generated, name, test_cases, v):
+    """Check that each generated case tests whether the skill was loaded, if it can.
+
+    A case that targets the skill needs a tool_used grader for the Skill call. A slash
+    command prompt must not have one: Claude Code loads the skill itself, so there is no
+    call to find and the grader would always fail.
+    """
+    if not generated.is_dir() or not isinstance(test_cases, list):
+        return
+    folders = {}
+    for prompt in sorted(generated.glob("*/prompt.md")):
+        fields, error = parse_frontmatter(prompt)
+        if error:
+            v.add(prompt, error)
+        else:
+            folders[unquote(fields.get("name", ""))] = prompt.parent
+    for case in test_cases:
+        if not isinstance(case, dict) or not all(isinstance(case.get(f), str) for f in ("name", "prompt")):
+            continue
+        folder = folders.get(json.dumps(case["name"], ensure_ascii=False)[1:-1])
+        if folder is None:
+            v.add(generated, f"no generated case named '{case['name']}'")
+            continue
+        targets = case.get("target_skills", [name])
+        if not isinstance(targets, list):
+            v.add(generated.parent / f"{name}-evals" / "eval_criteria.json",
+                  f"test case '{case['name']}': 'target_skills' must be a list")
+            continue
+        slash = case["prompt"].lstrip().startswith("/")
+        expected = name in targets and not slash
+        found = [g for g in sorted((folder / "graders").glob("*.md")) if loads_skill(g, name)]
+        if expected and not found:
+            v.add(folder / "graders",
+                  f"no 'tool_used' grader for loading {name}; add 00-loads-the-skill.md with "
+                  f"tool: Skill and input_match: '\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?{name}\"'")
+        elif slash and found:
+            v.add(found[0], "a slash command loads the skill with no Skill call, so this grader always fails")
 
 
 def check_outcome_suite(evals, data, v):
