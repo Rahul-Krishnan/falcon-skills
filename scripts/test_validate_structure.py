@@ -206,9 +206,9 @@ weight: 1.0
 '''
 
 
-def generated_case(grader=SKILL_GRADER, name="n", **case):
+def generated_case(grader=SKILL_GRADER, name="n", tags="", **case):
     """A suite in demo-evals/ with one case and the files generated for it."""
-    files = {"skills/demo/evals/n/prompt.md": f'---\nname: "{name}"\n---\n\np\n'}
+    files = {"skills/demo/evals/n/prompt.md": f'---\nname: "{name}"\n{tags}---\n\np\n'}
     if grader:
         files["skills/demo/evals/n/graders/00-loads-the-skill.md"] = grader
     evals = {**GOOD_EVAL, "test_cases": [{**GOOD_EVAL["test_cases"][0], **case}]}
@@ -262,6 +262,17 @@ CASES = [
     ("a slash command case has a skill grader", generated_case(prompt="/demo x"), "fail", "always fails"),
     ("a case that doesn't target the skill needs no grader",
      generated_case(grader=None, target_skills=["other"]), "pass"),
+    ("a generated case's tag matches its category",
+     generated_case(category="execution", tags='tags: ["execution"]\n'), "pass"),
+    ("a tag written as a YAML list item matches too",
+     generated_case(category="execution", tags="tags:\n  - execution\n"), "pass"),
+    ("a generated case has another category's tag",
+     generated_case(category="execution", tags='tags: ["edge_case"]\n'), "fail", "tags must match"),
+    ("a generated case has an extra tag",
+     generated_case(category="execution", tags='tags: ["execution", "edge_case"]\n'), "fail", "tags must match"),
+    ("a generated case has no tag for its category",
+     generated_case(category="execution"), "fail", "tags must match"),
+    ("a case with no category needs no tag", generated_case(category=None), "pass"),
     ("target_skills is a string", generated_case(target_skills="demo"), "fail", "must be a list"),
     ("a case was never generated", generated_case(name="old"), "fail", "no generated case"),
 
