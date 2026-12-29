@@ -1,7 +1,7 @@
 {
   "name": "debate",
   "description": "Multi-persona debate: parallel subagents take assigned roles, argue across rounds on a shared scratchpad, and the skill summarizes the unresolved tensions without picking a winner.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Rahul Krishnan"
   },
