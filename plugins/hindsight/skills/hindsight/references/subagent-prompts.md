@@ -44,7 +44,7 @@ Then call `memory_recall` (MCP tool, can't be backgrounded) to collect memory da
 
 ### Step B: Single-pass analysis
 
-Read `<run folder>/hindsight_*` and analyze transcript patterns, memory, and workspace rules in one pass. Return one structured result.
+Read `<run folder>/hindsight_*` and analyze transcript patterns, memory, and workspace rules in one pass. Return one structured result. Use the evidence fields from the subagent prompts below, including `scope`.
 
 Structure the single-pass output as:
 ```json
@@ -137,6 +137,9 @@ Check each prior pattern for recurrence. Report matches under the same taxonomy 
      Fill remaining budget with uniform sampling.
 
   5. OUTPUT FORMAT (strict JSON):
+     Set `scope` on every evidence item. Use "general" only if the user stated the rule generally,
+     and "unknown" if the source doesn't show where the correction applies.
+
      {
        "parser_mode": "robust|fallback",
        "sessions_analyzed": <count>,
@@ -150,7 +153,7 @@ Check each prior pattern for recurrence. Report matches under the same taxonomy 
            "severity": "LOW|MEDIUM|HIGH|CRITICAL",
            "evidence_quality": "STRONG|MODERATE|WEAK",
            "evidence": [
-             {"session_id": "<id>", "date": "<date>", "description": "<brief paraphrase>"}
+             {"session_id": "<id>", "date": "<date>", "description": "<brief paraphrase>", "scope": "<the repo, task or tool it was about | general | unknown>"}
            ],
            "impact": "<what this costs>"
          }
@@ -192,6 +195,9 @@ prompt: |
      f. Promotion candidates (3+ threshold): corrections or preferences about the same topic that appear 3+ times. Propose a rule for one of the user's rule files, or a skill/command file. Pick the rule file whose purpose fits from RULE FILES above. If that list is empty, leave the target file blank. Include the topic, occurrence count, target file, and draft rule.
 
   4. OUTPUT FORMAT (strict JSON):
+     Set `scope` on every evidence item. Use "general" only if the user stated the rule generally,
+     and "unknown" if the source doesn't show where the correction applies.
+
      {
        "available": true,
        "total_memories_checked": <count>,
@@ -202,7 +208,7 @@ prompt: |
            "severity": "LOW|MEDIUM|HIGH",
            "evidence_quality": "STRONG|MODERATE|WEAK",
            "evidence": [
-             {"memory_id": "<id>", "content_summary": "<paraphrase>", "issue": "<what's wrong>"}
+             {"memory_id": "<id>", "content_summary": "<paraphrase>", "issue": "<what's wrong>", "scope": "<the repo, task or tool it was about | general | unknown>"}
            ],
            "proposed_action": "<what to do>",
            "impact": "<what this costs>"
@@ -233,7 +239,7 @@ prompt: |
   2. ANALYZE FOR:
      a. Rule contradictions: two rules that conflict with each other
      b. Rule staleness: rules referencing completed projects, old dates, or defunct processes
-     c. Rule drift: rules that are overly specific to one incident vs general principles
+     c. Rule drift: rules tied to details of one past incident that no longer apply. Do not report a rule, or propose broadening it, just because it names a repo, task or tool
      d. Missing rules: common friction patterns (from general Claude Code usage) that have no rule
      e. Redundancy: same rule stated in multiple files unnecessarily
      f. File organization: rules in the wrong file (eg action-specific rules in a universal rules file instead of a routing/action-specific file, or vice versa)
