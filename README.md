@@ -300,7 +300,7 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 ### What it does
 
 - Searches the repo first and writes a self-contained question with file paths, patterns, and constraints. It leaves out secrets and personal details. Codex and Gemini get that question, not your conversation.
-- Launches all three in parallel: a Claude subagent, `codex exec`, and `agy -p` for Gemini. Both CLIs run with file changes turned off, and Codex runs without your Codex rules, MCP servers, config, or the apps connected to your ChatGPT account.
+- Launches all three in parallel: a Claude subagent, `codex exec`, and `agy` for Gemini. Both CLIs run with file changes turned off. `agy` starts outside your repo, because it would run the repo's own hooks and MCP servers. Codex runs without your Codex rules, MCP servers, config, or the apps connected to your ChatGPT account.
 - Scores each round as CONVERGED, PARTIAL, or DIVERGENT. PARTIAL triggers a follow-up aimed at the disagreement, up to three rounds. If it's still 2-1 after that, you get the majority's recommendation with the dissent spelled out.
 - With no majority, it reports every position with vote counts and stops. It does not pick a winner.
 - Writes a synthesis that attributes each point to the model that made it.
@@ -315,12 +315,14 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 
 ### Requirements and consent
 
-- The `codex` CLI and the `agy` (Antigravity) CLI, both signed in. If one is missing, crucible carries on with two models. If both are, it falls back to three Claude subagents with different roles and says so.
+- The `codex` CLI and the `agy` (Antigravity) CLI, both signed in. The `agy` call also needs `python3` on the PATH. If one is missing, crucible carries on with two models. If both are, it falls back to three Claude subagents with different roles and says so.
 - It also runs from Codex and Antigravity. The tool you're in answers for its own model and calls the other two, so there you need the `claude` CLI signed in instead of that tool's own, version 2.1.169 or later. Their sandboxes can block those calls, so expect to be asked to let them run outside the sandbox. If you run Antigravity on a Claude model, only two models answer: Claude and Codex.
 - Crucible sends code context from your repo to Anthropic, OpenAI and Google, through the tool you're in and the other two CLIs. The first run in a repo asks whether to allow that and records the answer in `~/.config/falcon-skills/crucible-consent.json`, outside the repo, so a repo you clone can't answer for you. A repo can opt out for everyone by committing `.claude/crucible.json` containing `{"external_models": false}`. An answer saved as `true` by an earlier version covers OpenAI and Google only, so Codex and Antigravity ask about Anthropic before calling `claude`. Unattended runs never ask: they skip any provider you haven't allowed, and with no recorded consent they use only the tool you're in.
 - **The CLIs can open files themselves**, anywhere your account can read, inside or outside the repo. What each one reads goes to its provider. If that isn't acceptable, choose to use only the tool you're in. Its own provider still gets the context.
+- Your `agy` rules that deny reading a file or folder still apply to Gemini, and so do ones that ask first, which count as a no here. That includes rules you saved for other `agy` projects, so one that denies `read_file(src)` elsewhere blocks `src` in this repo too. If a rule blocks crucible's own question file, Gemini is skipped with an error that names the rule. Don't rely on wildcard rules such as `read_file(*.pem)`: in our tests `agy` 1.6.6 ignored them.
+- Gemini can't open `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.staging`, `.npmrc`, `.pypirc`, `.netrc` or `.git-credentials` at the top of the repo, or anything in `.git`, `.vscode` or `.cache` there. **It can still open other files that hold secrets**, including `.env` files in subfolders. Add an `agy` rule with the full path for any it mustn't read.
 - Codex runs its built-in default model, since it ignores `~/.codex/config.toml`. To pin one, add `-m <model>` to the `codex` command in the skill.
-- Gemini runs on your `agy` default model, which has to be a Gemini model. `agy` can also run Claude models, and that answer would be counted as Gemini's. To pin one, add `--model` to the `agy` command in the skill, using a name from `agy models`.
+- Gemini runs on your `agy` default model, which has to be a Gemini model. `agy` can also run Claude models, and that answer would be counted as Gemini's. To pin one, add `--model` to the `ask_gemini.py` command in the skill, using a name from `agy models`.
 
 ### When to use it
 

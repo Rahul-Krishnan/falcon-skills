@@ -3,7 +3,7 @@ name: crucible
 description: 'Run the Crucible: 3 Flames (models) iteratively on a question until they converge. Slow, thorough, multi-perspective analysis. Do NOT use for quick factual lookups, single-model tasks, or situations where speed matters more than consensus — use a direct Task subagent instead. Do NOT use if Codex and Gemini CLIs are unavailable (crucible degrades to 3-role Claude fallback, which is weaker).'
 user-invocable: true
 argument-hint: '<question or topic> [--auto]'
-allowed-tools: 'Task, Read, Write, Glob, Grep, Bash(codex exec:*), Bash(agy:*), Bash(git rev-parse:*), Bash(uuidgen:*), Bash(mktemp:*), AskUserQuestion'
+allowed-tools: 'Task, Read, Write, Glob, Grep, Bash(codex exec:*), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/ask_gemini.py" *), Bash(git rev-parse:*), Bash(uuidgen:*), Bash(mktemp:*), AskUserQuestion'
 metadata:
   auto: runs unattended. Never prompts; without recorded external consent it runs Claude-only and says so.
 ---
@@ -34,7 +34,7 @@ The steps below are written for Claude Code. In Codex or Antigravity, follow the
 - **Claude-only mode is named after the model this session runs:** Codex-only in Codex, Gemini-only in Antigravity on a Gemini model, and still Claude-only in Antigravity on a Claude model. Use the same name in the role labels, eg "Codex (Skeptic)".
 - **In the fixed report lines, name the models whose CLIs you called.** In Codex, "Claude-only: Codex and Gemini were unavailable" becomes "Codex-only: Claude and Gemini were unavailable".
 - **Sandbox failures:** your sandbox can make a CLI fail even though it works. Treat any error the sandbox could have caused this way: a connection, permission or sign-in error, or a reply that the question file couldn't be read. That reply can come with a success exit code, so never save it as an answer. In an attended run, ask the user to approve running that same command outside the sandbox, and retry it once. In an unattended run, don't leave the sandbox: count the call as failed.
-- **Names:** use your own session ID for `${CLAUDE_SESSION_ID}`, and your own tools for `Task`, `Read`, `Write` and `AskUserQuestion`.
+- **Names:** use your own session ID for `${CLAUDE_SESSION_ID}`, the full path of the folder that holds this file for `${CLAUDE_SKILL_DIR}`, and your own tools for `Task`, `Read`, `Write` and `AskUserQuestion`.
 
 ## Run directory
 
@@ -103,9 +103,9 @@ Read {run-dir}/question-{N}.md and answer it. Don't edit any files. Be specific,
 codex exec --skip-git-repo-check --ignore-user-config --ignore-rules --disable apps --disable plugins -s read-only -c approval_policy=never -c model_reasoning_effort=high "Read {run-dir}/question-{N}.md and answer it. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. State your recommendation clearly."
 ```
 
-**crucible 3 — Gemini:**
+**crucible 3 — Gemini** (run it from the repo root; the prompt and the deny list are in `scripts/ask_gemini.py`):
 ```bash
-agy --add-dir {run-dir} --settings '{"permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)","download_url(*)"]}}' -p "Read {run-dir}/question-{N}.md and answer it. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. State your recommendation clearly."
+python3 "${CLAUDE_SKILL_DIR}/scripts/ask_gemini.py" {run-dir} {N}
 ```
 
 **Claude, when you're in Codex or Antigravity** (instead of the Task subagent; run it from the repo root):
@@ -116,18 +116,19 @@ claude --safe-mode --setting-sources user --strict-mcp-config --no-session-persi
 Set the Bash `timeout` to 600000 on both CLI calls. The default is 2 minutes, and a timeout looks the same as a missing CLI.
 
 **Keep these commands as they are, apart from the path and the round number:**
+- Never call `agy` yourself. It runs the hooks and MCP servers of the repo it starts in, even one the user hasn't trusted, so the script starts it in the run directory, with file changes, commands and MCP tools denied.
 - Never put the question, or any text from the repo, in a command. The shell runs backticks and `$(...)` inside double quotes before the CLI starts. Shell redirects and `$(cat file)` aren't a way around this, because an unattended run can't get them approved.
 - The flags stop each CLI changing the user's files or acting through the user's tools. For Codex, `-s read-only` isn't enough on its own. `--ignore-rules` stops commands the user's Codex rules allow from running outside the sandbox. `--ignore-user-config` drops the user's MCP servers and any setting that approves requests automatically. It doesn't drop apps connected to the user's ChatGPT account: `--disable apps --disable plugins` turns those off. `approval_policy=never` refuses anything else that asks. For Claude, `--tools` leaves only tools that read, and `--safe-mode` with `--strict-mcp-config` drops the user's hooks, plugins, instructions and MCP servers. `--setting-sources user` drops the repo's own settings, which `--safe-mode` keeps: they can run a command or send the request to another address.
 
 Codex runs its built-in default model, because `--ignore-user-config` also skips the model set in `~/.codex/config.toml`. To pin one, add `-m <model>` to the Codex command.
 
-The Gemini command carries no `--model` flag, so it runs the `agy` default (set in `~/.gemini/antigravity-cli/settings.json` or the Antigravity TUI). To pin a model, use a name from `agy models`: `agy` exits with an error on a name it no longer lists, which silently drops the Gemini crucible. The default has to be a Gemini model: `agy` can also run Claude models, and that answer would be counted as Gemini's.
+The Gemini command carries no `--model` flag, so it runs the `agy` default (set in `~/.gemini/antigravity-cli/settings.json` or the Antigravity TUI). To pin a model, add `--model` with a name from `agy models` to the script's command: `agy` exits with an error on a name it no longer lists, which silently drops the Gemini crucible. The default has to be a Gemini model: `agy` can also run Claude models, and that answer would be counted as Gemini's.
 
 All 3 MUST launch in a **single message** (never sequentially).
 
-**Model roster note:** keep the cross-model commands above as the one place these model strings live. A skill that needs a cross-model opinion routes through /crucible (or a dedicated single-model skill such as /codex or /gemini, if you have one); never copy these commands elsewhere.
+**Model roster note:** keep the cross-model commands above and `scripts/ask_gemini.py` as the only places these model strings live. A skill that needs a cross-model opinion routes through /crucible (or a dedicated single-model skill such as /codex or /gemini, if you have one); never copy these commands elsewhere.
 
-Keep the "keep your response to 300-500 words" line in every model prompt, copied from the templates above: without it the external CLIs return 1000+ word responses that bloat context and slow convergence.
+Keep the "keep your response to 300-500 words" line in every model prompt, copied from the templates above. If you change the wording, change it in `scripts/ask_gemini.py` too, where Gemini's prompt lives: without it the external CLIs return 1000+ word responses that bloat context and slow convergence.
 
 **If a model fails or its CLI is unavailable:** note the failure and go on with the models that answered, as long as at least two did. An `unknown option` error means the CLI is too old for these flags: tell the user to update it, and name the option.
 - **Fewer than two answered a round:** if every CLI you called failed in round 1, even if you called only one, switch to Claude-only mode below. Otherwise show the answers that arrived, name each model that failed and its error, and stop without a score or a synthesis. Suggest a rerun, or a Claude-only run if the CLIs stay unavailable.
