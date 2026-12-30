@@ -3,7 +3,7 @@ name: debate
 description: 'Spawn N Claude subagents with assigned personas to debate a topic. Each persona writes to a shared scratchpad, reads what others wrote, and responds. Ends with a light summary of key tensions — no convergence, no verdict. Use when you want multiple distinct perspectives on a topic, or want to hear specific viewpoints argue it out. Do NOT use when the user wants one evaluation, a recommendation, or a verdict: this skill never gives one. Trigger on: "debate this", "have X and Y argue about", "get multiple perspectives", "what would X think vs Y", "argue both sides", "steelman and attack this", or any prompt assigning named roles to a discussion.'
 user-invocable: true
 argument-hint: <topic> [--personas "Persona1, Persona2, Persona3"] [--rounds N] [--auto]
-allowed-tools: 'Task, Read, Write, Bash(date:*), AskUserQuestion'
+allowed-tools: 'Task, Read, Write, Bash(date:*), Bash(uuidgen:*), Bash(mktemp:*), AskUserQuestion'
 ---
 
 # Debate
@@ -49,7 +49,7 @@ These are generic enough to work on any topic. When the user specifies custom pe
 
 ## Scratchpad
 
-The scratchpad is one directory per debate: `/tmp/debate-{timestamp}-{suffix}/`. `{timestamp}` has seconds (`date +%Y%m%d-%H%M%S`) and `{suffix}` is four random lowercase letters or digits, so two debates never share a directory. Choose the path once and use it for the whole run. Don't create the directory: `Write` does that with the first file.
+The scratchpad is one directory per debate: `/tmp/debate-{timestamp}-{suffix}/`. `{timestamp}` has seconds (`date +%Y%m%d-%H%M%S`) and `{suffix}` is the first eight characters that `uuidgen` prints, in lowercase. Run the command and copy its output: a suffix you make up tends to repeat, and two debates started in the same second would then share a directory. If `uuidgen` isn't available, use what `mktemp -u XXXXXXXX` prints. Choose the path once and use it for the whole run. Don't create the directory: `Write` does that with the first file.
 
 | File | Written by | Read by |
 |------|------------|---------|
@@ -62,6 +62,8 @@ The scratchpad is one directory per debate: `/tmp/debate-{timestamp}-{suffix}/`.
 Use `Read` and `Write` for these files, not shell commands. Shell access to `/tmp` can need an approval that nobody is there to give.
 
 ## Execution
+
+**Outside Claude Code:** if your tool doesn't offer Sonnet, as in Codex or Antigravity, use its default subagent model wherever this says **sonnet**, and go on without asking.
 
 ### Round 1: Opening positions (parallel)
 

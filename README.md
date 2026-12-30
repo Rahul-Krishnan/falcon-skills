@@ -287,7 +287,7 @@ If a persona fails, the debate goes on without it for that round. If every perso
 
 ### Limitations
 
-- Every persona is the same underlying model, so the diversity comes from the roles, not from different training.
+- Every persona is the same underlying model, so the diversity comes from the roles, not from different training. That model is Sonnet in Claude Code and the tool's own default in Codex or Antigravity.
 - Cost grows with personas times rounds. Three personas over two rounds is six subagent runs.
 - It maps a disagreement. It does not settle one.
 - The files under `/tmp` can be read by other accounts on the same machine, and they can include details from your conversation. Delete the directory when you're done, or don't use this on a shared machine for anything private.
