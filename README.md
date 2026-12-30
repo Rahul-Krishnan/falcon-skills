@@ -316,10 +316,11 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 ### Requirements and consent
 
 - The `codex` CLI and the `agy` (Antigravity) CLI, both signed in. If one is missing, crucible carries on with two models. If both are, it falls back to three Claude subagents with different roles and says so.
-- Crucible sends code context from your repo to OpenAI and Google through those CLIs. The first run in a repo asks whether to allow that and records the answer in `~/.config/falcon-skills/crucible-consent.json`, outside the repo, so a repo you clone can't answer for you. A repo can opt out for everyone by committing `.claude/crucible.json` containing `{"external_models": false}`. Unattended runs never ask: with no recorded consent they run Claude-only.
-- **Both CLIs can open files themselves**, anywhere your account can read, inside or outside the repo. What they read goes to OpenAI or Google. Choose Claude-only if that isn't acceptable.
+- It also runs from Codex and Antigravity. The tool you're in answers for its own model and calls the other two, so there you need the `claude` CLI signed in instead of that tool's own, version 2.1.169 or later. Their sandboxes can block those calls, so expect to be asked to let them run outside the sandbox. If you run Antigravity on a Claude model, only two models answer: Claude and Codex.
+- Crucible sends code context from your repo to Anthropic, OpenAI and Google, through the tool you're in and the other two CLIs. The first run in a repo asks whether to allow that and records the answer in `~/.config/falcon-skills/crucible-consent.json`, outside the repo, so a repo you clone can't answer for you. A repo can opt out for everyone by committing `.claude/crucible.json` containing `{"external_models": false}`. An answer saved as `true` by an earlier version covers OpenAI and Google only, so Codex and Antigravity ask about Anthropic before calling `claude`. Unattended runs never ask: they skip any provider you haven't allowed, and with no recorded consent they use only the tool you're in.
+- **The CLIs can open files themselves**, anywhere your account can read, inside or outside the repo. What each one reads goes to its provider. If that isn't acceptable, choose to use only the tool you're in. Its own provider still gets the context.
 - Codex runs its built-in default model, since it ignores `~/.codex/config.toml`. To pin one, add `-m <model>` to the `codex` command in the skill.
-- Gemini runs on your `agy` default model. To pin one, add `--model` to the `agy` command in the skill, using a name from `agy models`.
+- Gemini runs on your `agy` default model, which has to be a Gemini model. `agy` can also run Claude models, and that answer would be counted as Gemini's. To pin one, add `--model` to the `agy` command in the skill, using a name from `agy models`.
 
 ### When to use it
 

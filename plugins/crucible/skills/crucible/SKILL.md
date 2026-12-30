@@ -3,7 +3,7 @@ name: crucible
 description: 'Run the Crucible: 3 Flames (models) iteratively on a question until they converge. Slow, thorough, multi-perspective analysis. Do NOT use for quick factual lookups, single-model tasks, or situations where speed matters more than consensus — use a direct Task subagent instead. Do NOT use if Codex and Gemini CLIs are unavailable (crucible degrades to 3-role Claude fallback, which is weaker).'
 user-invocable: true
 argument-hint: '<question or topic> [--auto]'
-allowed-tools: 'Task, Read, Write, Glob, Grep, Bash(codex exec:*), Bash(agy:*), Bash(git rev-parse:*), AskUserQuestion'
+allowed-tools: 'Task, Read, Write, Glob, Grep, Bash(codex exec:*), Bash(agy:*), Bash(git rev-parse:*), Bash(uuidgen:*), Bash(mktemp:*), AskUserQuestion'
 metadata:
   auto: runs unattended. Never prompts; without recorded external consent it runs Claude-only and says so.
 ---
@@ -19,9 +19,26 @@ Run Crucible (Claude, Codex, Gemini) on a question, refining with each pass unti
 
 An unattended run never asks the user anything. In an attended run, ask through `AskUserQuestion`, not in plain text: a plain-text question ends the turn, and the reply clears this skill's tool permissions.
 
+## Which tool is running this
+
+The steps below are written for Claude Code. In Codex or Antigravity, follow them with these changes:
+
+| Running in | Answers through its own subagent | Called through its CLI |
+|------------|----------------------------------|------------------------|
+| Claude Code | Claude | `codex`, `agy` |
+| Codex | Codex | `claude`, `agy` |
+| Antigravity | Gemini | `claude`, `codex` |
+
+- **Go by the model this session runs, not only the tool.** Antigravity can also run Claude models. Label your own answer with the family that wrote it, and skip the CLI that would ask the same family again. In Antigravity on a Claude model, that means calling only `codex`, saving your answer as `round-{N}-claude.md`, and reporting "2 of 3 models answered".
+- **Each model answers once.** Don't call your own CLI, and never count two answers from the same model family as two models. If you can't start a subagent, write your own answer and save it before you read the others.
+- **Claude-only mode is named after the model this session runs:** Codex-only in Codex, Gemini-only in Antigravity on a Gemini model, and still Claude-only in Antigravity on a Claude model. Use the same name in the role labels, eg "Codex (Skeptic)".
+- **In the fixed report lines, name the models whose CLIs you called.** In Codex, "Claude-only: Codex and Gemini were unavailable" becomes "Codex-only: Claude and Gemini were unavailable".
+- **Sandbox failures:** your sandbox can make a CLI fail even though it works. Treat any error the sandbox could have caused this way: a connection, permission or sign-in error, or a reply that the question file couldn't be read. That reply can come with a success exit code, so never save it as an answer. In an attended run, ask the user to approve running that same command outside the sandbox, and retry it once. In an unattended run, don't leave the sandbox: count the call as failed.
+- **Names:** use your own session ID for `${CLAUDE_SESSION_ID}`, and your own tools for `Task`, `Read`, `Write` and `AskUserQuestion`.
+
 ## Run directory
 
-Keep each run in its own directory, `/tmp/crucible-${CLAUDE_SESSION_ID}-{suffix}/`, where `{suffix}` is four random lowercase letters or digits. Choose the path once and use it for the whole run. Don't create the directory: `Write` does that with the first file.
+Keep each run in its own directory, `/tmp/crucible-${CLAUDE_SESSION_ID}-{suffix}/`, where `{suffix}` is the first eight characters that `uuidgen` prints, in lowercase. Run the command and copy its output: a suffix you make up tends to repeat, and two runs in one session would then share a directory. If `uuidgen` isn't available, use what `mktemp -u XXXXXXXX` prints. Choose the path once and use it for the whole run. Don't create the directory: `Write` does that with the first file.
 
 | File | What it holds |
 |------|---------------|
@@ -48,16 +65,16 @@ If the first round returns nothing relevant, try **broader synonyms** or **paren
 
 Formulate a comprehensive, context-rich question from `$ARGUMENTS` combined with the discovered context. Don't just pass the argument through. The formulated question MUST include file paths, code patterns, constraints, and the specific guidance needed. The crucibles don't get the conversation history, so paint the full picture.
 
-Leave out passwords, keys, tokens, and personal details, even when a search turns them up. The question goes to two outside providers.
+Leave out passwords, keys, tokens, and personal details, even when a search turns them up. The question goes to outside providers.
 
 ### External-model consent (one-time per repo)
 
-The `codex` and `agy` (Antigravity) CLIs send the question to OpenAI and Google. Both can also open files themselves, anywhere the user's account can read, and what they open goes to the same providers. Get consent before calling either one.
+The `claude`, `codex` and `agy` (Antigravity) CLIs send the question to Anthropic, OpenAI and Google. Each can also open files itself, anywhere the user's account can read, and what it opens goes to the same provider. Get consent before calling any of them. Consent covers only the providers the question named.
 
 Consent lives outside the repo, in `~/.config/falcon-skills/crucible-consent.json`, so that a repo can't grant it for the people who clone it. Use the full path, not `~`, with `Read` and `Write`. The keys are absolute repo root paths. Get the root with `git rev-parse --show-toplevel`, and use the working directory if that fails:
 
 ```json
-{"/path/to/app": true, "/path/to/client-work": false}
+{"/path/to/app": ["anthropic", "openai", "google"], "/path/to/client-work": false}
 ```
 
 Check in this order:
@@ -65,8 +82,8 @@ Check in this order:
 1. **The repo root has `.claude/crucible.json` with `"external_models": false`:** run Claude-only. This file is meant to be committed, so the refusal reaches everyone who clones the repo. If the file exists but can't be read or parsed, treat it as a refusal. A repo can refuse but never grant, so ignore `true` there.
 2. **The consent file exists but can't be parsed:** run Claude-only and leave the file alone, since saving an answer into it could overwrite the entries for other repos. Tell the user the file needs fixing.
 3. **The consent file says `false` for this repo:** run Claude-only.
-4. **The consent file says `true` for this repo:** call both CLIs.
-5. **No entry, attended run:** ask once: "Crucible sends this question, with code context from the repo, to OpenAI and Google through their CLIs. Both CLIs can also open any file your account can read, inside or outside this repo, and send what they read. Allow, or run Claude-only?" Save the answer under this repo's key and keep the other entries.
+4. **The consent file has a list for this repo:** call the CLIs whose provider is in it: `claude` needs `anthropic`, `codex` needs `openai`, `agy` needs `google`. Read an older `true` as `["openai", "google"]`, because the question it answered didn't name Anthropic. If a CLI you'd call isn't covered, ask about that provider only in an attended run, eg: "You've allowed crucible to use OpenAI and Google in this repo. It would also send this question, with code context, to Anthropic through the `claude` CLI, which can open any file your account can read and send what it reads. Allow that too?" On a yes, add the provider to the list. On a no, skip that CLI for this run and leave the saved entry as it is. In an unattended run, skip that CLI, count its model as not answering, and say in the report that consent doesn't cover it.
+5. **No entry, attended run:** ask once: "Crucible sends this question, with code context from the repo, to Anthropic, OpenAI and Google, through this tool and two CLIs. The CLIs can also open any file your account can read, inside or outside this repo, and send what they read. Allow, or use only this tool? Its own provider still gets the question." Save a yes as `["anthropic", "openai", "google"]` and a no as `false`, under this repo's key, and keep the other entries.
 6. **No entry, unattended run:** don't ask and don't save anything. Run Claude-only.
 
 For Claude-only runs, use the Claude-only mode below, whichever CLIs are installed.
@@ -91,15 +108,20 @@ codex exec --skip-git-repo-check --ignore-user-config --ignore-rules --disable a
 agy --add-dir {run-dir} --settings '{"permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)","download_url(*)"]}}' -p "Read {run-dir}/question-{N}.md and answer it. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. State your recommendation clearly."
 ```
 
+**Claude, when you're in Codex or Antigravity** (instead of the Task subagent; run it from the repo root):
+```bash
+claude --safe-mode --setting-sources user --strict-mcp-config --no-session-persistence --permission-mode dontAsk --tools Read,Glob,Grep --allowedTools Read,Glob,Grep --add-dir {run-dir} -p "Read {run-dir}/question-{N}.md and answer it. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. State your recommendation clearly."
+```
+
 Set the Bash `timeout` to 600000 on both CLI calls. The default is 2 minutes, and a timeout looks the same as a missing CLI.
 
 **Keep these commands as they are, apart from the path and the round number:**
 - Never put the question, or any text from the repo, in a command. The shell runs backticks and `$(...)` inside double quotes before the CLI starts. Shell redirects and `$(cat file)` aren't a way around this, because an unattended run can't get them approved.
-- The flags stop either CLI changing the user's files or acting through the user's tools. For Codex, `-s read-only` isn't enough on its own. `--ignore-rules` stops commands the user's Codex rules allow from running outside the sandbox. `--ignore-user-config` drops the user's MCP servers and any setting that approves requests automatically. It doesn't drop apps connected to the user's ChatGPT account: `--disable apps --disable plugins` turns those off. `approval_policy=never` refuses anything else that asks.
+- The flags stop each CLI changing the user's files or acting through the user's tools. For Codex, `-s read-only` isn't enough on its own. `--ignore-rules` stops commands the user's Codex rules allow from running outside the sandbox. `--ignore-user-config` drops the user's MCP servers and any setting that approves requests automatically. It doesn't drop apps connected to the user's ChatGPT account: `--disable apps --disable plugins` turns those off. `approval_policy=never` refuses anything else that asks. For Claude, `--tools` leaves only tools that read, and `--safe-mode` with `--strict-mcp-config` drops the user's hooks, plugins, instructions and MCP servers. `--setting-sources user` drops the repo's own settings, which `--safe-mode` keeps: they can run a command or send the request to another address.
 
 Codex runs its built-in default model, because `--ignore-user-config` also skips the model set in `~/.codex/config.toml`. To pin one, add `-m <model>` to the Codex command.
 
-The Gemini command carries no `--model` flag, so it runs the `agy` default (set in `~/.gemini/antigravity-cli/settings.json` or the Antigravity TUI). To pin a model, use a name from `agy models`: `agy` exits with an error on a name it no longer lists, which silently drops the Gemini crucible.
+The Gemini command carries no `--model` flag, so it runs the `agy` default (set in `~/.gemini/antigravity-cli/settings.json` or the Antigravity TUI). To pin a model, use a name from `agy models`: `agy` exits with an error on a name it no longer lists, which silently drops the Gemini crucible. The default has to be a Gemini model: `agy` can also run Claude models, and that answer would be counted as Gemini's.
 
 All 3 MUST launch in a **single message** (never sequentially).
 
@@ -107,11 +129,11 @@ All 3 MUST launch in a **single message** (never sequentially).
 
 Keep the "keep your response to 300-500 words" line in every model prompt, copied from the templates above: without it the external CLIs return 1000+ word responses that bloat context and slow convergence.
 
-**If a model fails or its CLI is unavailable:** note the failure and go on with the models that answered, as long as at least two did.
-- **Fewer than two answered a round:** if both CLIs failed in round 1, switch to Claude-only mode below. Otherwise show the answers that arrived, name each model that failed and its error, and stop without a score or a synthesis. Suggest a rerun, or a Claude-only run if the CLIs stay unavailable.
+**If a model fails or its CLI is unavailable:** note the failure and go on with the models that answered, as long as at least two did. An `unknown option` error means the CLI is too old for these flags: tell the user to update it, and name the option.
+- **Fewer than two answered a round:** if every CLI you called failed in round 1, even if you called only one, switch to Claude-only mode below. Otherwise show the answers that arrived, name each model that failed and its error, and stop without a score or a synthesis. Suggest a rerun, or a Claude-only run if the CLIs stay unavailable.
 - **A model that answered an earlier round fails in a later one:** score the round on the models that answered, and put the missing model's last position under Unresolved in the synthesis, so its objection doesn't disappear.
 
-**Claude-only mode (both CLIs fail in round 1, or there's no consent):** Instead of stopping, use 3 Claude Task subagents with different role prompts. This is weaker than genuine model diversity but far better than 1 perspective. Pick 3 roles based on question type:
+**Claude-only mode (every CLI you called fails in round 1, or there's no consent):** Instead of stopping, use 3 Claude Task subagents with different role prompts. This is weaker than genuine model diversity but far better than 1 perspective. Pick 3 roles based on question type:
 - **Architecture/design:** Pragmatist, Skeptic, Innovator
 - **Code review/bugs:** Correctness Advocate, Performance Expert, Maintainability Champion
 - **Strategy/planning:** Optimist, Devil's Advocate, Domain Expert
@@ -125,7 +147,7 @@ Don't edit any files. Be specific, cite concrete patterns or risks, and keep you
 Do not hedge. State your recommendation clearly.
 ```
 Launch all 3 in parallel (single message, 3 Agent tool calls, no model pin so they inherit the session model). In the synthesis, attribute as "Claude (Pragmatist)", "Claude (Skeptic)", etc. and put the line that fits directly under the report's first heading:
-- Both CLIs failed: "Claude-only: Codex and Gemini were unavailable. The perspectives differ by role, not by model."
+- Every CLI you called failed: "Claude-only: Codex and Gemini were unavailable. The perspectives differ by role, not by model."
 - Consent refused: "Claude-only: external models are turned off for this repo. The perspectives differ by role, not by model."
 - No consent recorded, unattended: "Claude-only: external-model consent isn't recorded for this repo. The perspectives differ by role, not by model."
 - Consent file unreadable: "Claude-only: the consent file couldn't be read. The perspectives differ by role, not by model."
@@ -188,7 +210,7 @@ Write `question-{N}.md` for the new round. Each call starts a new session that r
 - What they already agree on, as settled context
 - The specific disagreement to resolve, and any point where an answer was vague
 
-Leave out passwords, keys, tokens, and personal details here too: the answers copied into this file go to both providers.
+Leave out passwords, keys, tokens, and personal details here too: the answers copied into this file go to every provider.
 
 Launch the models again in parallel with the same commands, then run the convergence check. Most questions converge in 1 or 2 rounds. Never run a fourth.
 
