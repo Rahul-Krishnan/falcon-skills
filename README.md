@@ -34,6 +34,40 @@ Then run them:
 /crucible <question>
 ```
 
+## Works with
+
+These plugins are written for Claude Code. Codex and Antigravity can install all twelve from this repo, but **installing without an error doesn't mean a plugin works there**. This is what happened with Codex CLI 0.160.0 and 0.180.0 and the Antigravity CLI (`agy`) 1.6.5 and 1.6.6, in December 2026:
+
+| Plugin | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| big-brain | Yes | Yes | Yes |
+| debate | Yes | Yes, on Codex's own model | Yes, on Antigravity's own model |
+| unslop-code | Yes | Yes | Yes |
+| context-contradiction-checker | Yes | Partly: a full scan reads the project's `AGENTS.md` and Claude Code's files, but not `~/.codex` | Partly: a full scan reads the project's `AGENTS.md` and Claude Code's files, but not `~/.gemini` |
+| crucible | Yes | Yes, once you let the other two CLIs run outside Codex's sandbox | Yes, but Codex may need to run outside Antigravity's sandbox |
+| hone | Yes | No: it runs its tests through Claude Code | No: same reason |
+| hindsight | Yes | No: it reads Claude Code's session history | No: same reason |
+| enforce-trash | Yes | **No: `rm` is not blocked** | **No: `rm` is not blocked** |
+| time-tick | Yes | Partly: the time comes with each prompt, not during a turn | No: it has no prompt hook |
+| wrap-up-nudge | Yes | Yes | No: it has no prompt hook |
+| session-activity-monitor | Yes | Partly: counts searches, but not file edits or subagents | No: it doesn't recognize Antigravity's tool calls |
+| unslop-talk | Yes | Yes | No: it has no prompt hook |
+
+For the four command-hook plugins (the last four rows), the Codex column comes from checking which hooks Codex loads and running the scripts on Codex-style input, not from a full session. hone and hindsight are marked No from how they're written, without a run. Codex also won't run a plugin's hooks until you trust them.
+
+To install one in Codex:
+
+```
+codex plugin marketplace add Rahul-Krishnan/falcon-skills
+codex plugin add big-brain@falcon-skills
+```
+
+In Antigravity, give the plugin's folder. The address of the whole repo installs all twelve:
+
+```
+agy plugin install https://github.com/Rahul-Krishnan/falcon-skills/tree/main/plugins/big-brain
+```
+
 ## hindsight
 
 Cross-session retrospective analysis for Claude Code. It reads your recent sessions, finds patterns you keep hitting (scope creep, repeated search cascades, constraint amnesia, stale rules), and proposes concrete fixes to your rules, memory, and workflow.
@@ -355,7 +389,7 @@ A best-effort guard against accidental `rm` in the Bash and Monitor tools. When 
 
 Nothing to run. Once installed, it applies to every Bash and Monitor call in the session. You need a `trash` command on your PATH: macOS 15 and later ship one. On macOS 14 and earlier, and on Linux, install one such as `trash-cli`.
 
-For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bin/rm:*)` to your settings. They match command prefixes, so they miss different cases than this guard does.
+For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bin/rm:*)` to your settings. They also catch `rm` inside compound commands and loops, but each rule only matches the form you list, and they miss `rm` inside a `bash -c` string.
 
 ### When to use it
 
@@ -364,6 +398,7 @@ For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bi
 
 ### Limitations
 
+- **It only works in Claude Code.** Codex and Antigravity install it without an error, but `rm` still runs there.
 - It reads the command text, so anything decided at run time gets through: a command word from a variable or substitution (`$RM foo`, `$(which rm) foo`), aliases and functions, and scripts that call `rm` from a file.
 - Some ways of running a command aren't followed: `su -c`, `parallel` and `ssh`, and a script that reaches a shell through `echo '...' | sh`, `sudo -s`, a parenthesized shell (`cat <<EOF | (sh)`) or a pipe followed by a line break.
 - Deletes that don't use `rm` get through, such as `find -delete`, `git clean`, `rsync --delete`, `unlink`, and `python -c "os.remove(...)"`.
