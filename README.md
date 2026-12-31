@@ -1,6 +1,6 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships twelve plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash**, **time-tick**, **wrap-up-nudge**, **session-activity-monitor**, and **unslop-talk**.
+A small marketplace of practical Claude Code skills and hooks. Ships twelve plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash** (deprecated), **time-tick**, **wrap-up-nudge**, **session-activity-monitor**, and **unslop-talk**.
 
 ## Quick Start
 
@@ -15,7 +15,6 @@ Add the marketplace, then install the plugin you want:
 /plugin install big-brain@falcon-skills
 /plugin install debate@falcon-skills
 /plugin install crucible@falcon-skills
-/plugin install enforce-trash@falcon-skills
 /plugin install time-tick@falcon-skills
 /plugin install wrap-up-nudge@falcon-skills
 /plugin install session-activity-monitor@falcon-skills
@@ -47,7 +46,7 @@ These plugins are written for Claude Code. Codex and Antigravity can install all
 | crucible | Yes | Yes, once you let the other two CLIs run outside Codex's sandbox | Yes, but Codex may need to run outside Antigravity's sandbox |
 | hone | Yes | No: it runs its tests through Claude Code | No: same reason |
 | hindsight | Yes | No: it reads Claude Code's session history | No: same reason |
-| enforce-trash | Yes | **No: `rm` is not blocked** | **No: `rm` is not blocked** |
+| enforce-trash (deprecated) | Yes | **No: `rm` is not blocked** | **No: `rm` is not blocked** |
 | time-tick | Yes | Partly: the time comes with each prompt, not during a turn | No: it has no prompt hook |
 | wrap-up-nudge | Yes | Yes | No: it has no prompt hook |
 | session-activity-monitor | Yes | Partly: counts searches, but not file edits or subagents | No: it doesn't recognize Antigravity's tool calls |
@@ -375,6 +374,59 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 
 ## enforce-trash
 
+> **Deprecated.** Claude Code's own permission rules now block most of what this plugin does, without a plugin. Use the rules below instead, unless Claude runs without approval prompts; then keep both. The plugin still installs and works, but it won't get updates and may be removed later.
+
+### Use permission rules instead
+
+Add this to `~/.claude/settings.json`, or to a project's `.claude/settings.json`. If you already have a `deny` list, add the rules to it:
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Bash(rm:*)",
+      "Bash(find *-exec* rm *)",
+      "Bash(find *-ok* rm *)",
+      "Bash(*sh -*c 'rm *)",
+      "Bash(*sh -*c \"rm *)",
+      "Bash(*sh -*c * rm *)"
+    ]
+  }
+}
+```
+
+The first rule does most of the work. On Claude Code 2.1.358 it blocks `rm` at any path (`/bin/rm`, `./rm`), and inside compound commands, loops, `$(...)`, `sudo` and `xargs`. The [permissions docs](https://code.claude.com/docs/en/permissions) say a rule like this doesn't stop `/bin/rm`, so add `Bash(/bin/rm:*)` too if you want a backup. The other five rules are optional and catch the common forms of `find -exec` and `bash -c`. All of them apply to the Monitor tool as well.
+
+The rules don't tell Claude what to do instead, so add a line to your `CLAUDE.md`:
+
+```
+Delete files with `trash <path>`, never `rm`. Never empty the Trash.
+```
+
+That needs a `trash` command on your PATH. macOS 15 and later ship one. On macOS 14 and earlier, and on Linux, install one such as `trash-cli`.
+
+Tested on Claude Code 2.1.358 against the plugin's own 150 test commands. The first rule alone blocked 72 of the 104 that run `rm`, and all six blocked 83. They also blocked 3 of the 46 harmless ones, such as a commit message that quotes `sh -c 'rm x'`.
+
+The optional rules block other harmless commands too:
+
+- The last rule blocks `bash -c 'docker rm web'`, and even `git stash push -m "doc cleanup: drop rm call"`, because `push -m "doc ` looks like a shell with `-c`. Drop that rule if it gets in the way.
+- The `-exec` rule blocks `find . -exec git rm {} +`, and a `find -exec grep` that searches for text containing `rm`.
+
+What still gets past all six:
+
+- `rm` in a heredoc or here-string that a shell reads, such as `bash <<EOF`
+- `rm` in a `bash -c` string when it comes right after a line break, `;` or `(`, or has a path, such as `bash -c '/bin/rm foo'`
+- `eval` and `trap` strings
+- less common wrappers, such as `fd -x`, `coproc` and `env -S`
+- a path inside `find -exec`, such as `find . -exec /bin/rm {} +`
+- deletes that don't use `rm`, such as `find -delete` and `git clean`
+
+Those commands still ask for approval if your settings would normally ask. In a mode that doesn't ask, nothing here stops them, so keep your work committed.
+
+If you have the plugin, add the rules first. The plugin blocks all 104 of those `rm` commands, so if Claude runs without approval prompts, keep it alongside the rules. Otherwise, run `/plugin uninstall enforce-trash@falcon-skills`.
+
+### The plugin
+
 A best-effort guard against accidental `rm` in the Bash and Monitor tools. When a command would run `rm`, it is denied before it executes and Claude is told to use `trash`, so a deletion stays recoverable. It is not a sandbox.
 
 ### What it does
@@ -390,12 +442,10 @@ A best-effort guard against accidental `rm` in the Bash and Monitor tools. When 
 
 Nothing to run. Once installed, it applies to every Bash and Monitor call in the session. You need a `trash` command on your PATH: macOS 15 and later ship one. On macOS 14 and earlier, and on Linux, install one such as `trash-cli`.
 
-For a second layer, add permission deny rules such as `Bash(rm:*)` and `Bash(/bin/rm:*)` to your settings. They also catch `rm` inside compound commands and loops, but each rule only matches the form you list, and they miss `rm` inside a `bash -c` string.
-
 ### When to use it
 
-- You let Claude run shell commands unattended and want accidental deletions to be reversible.
-- You already have a "never rm" rule in CLAUDE.md and want it enforced, not just requested.
+- You let Claude run shell commands without approval prompts and want accidental deletions to be reversible. Keep the permission rules on as well.
+- Otherwise, use the permission rules instead.
 
 ### Limitations
 
