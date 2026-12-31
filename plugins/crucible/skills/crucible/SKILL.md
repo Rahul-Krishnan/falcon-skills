@@ -92,8 +92,10 @@ For Claude-only runs, use the Claude-only mode below, whichever CLIs are install
 
 Write the enriched question to `question-1.md`. Then launch all 3 crucibles in **parallel** in a single message: one Task call and two Bash calls. Each crucible is a different model answering the same enriched question independently. The model diversity IS the perspective diversity.
 
+**Which Claude model answers:** in Claude Code, the session model, with no pin. The one exception is when the user's instructions already in your context (eg from `CLAUDE.md`) name a model for this kind of question: then pass that model to every Claude subagent, in every round and in Claude-only mode. Don't open other files to look for one, and never pick a model yourself, however important the question is. If the named model isn't available, use the session model and say so in the report. In Codex or Antigravity, run the `claude` command below as written, without adding `--model`: it uses the model in the user's Claude settings, or the CLI's default. If their instructions name a Claude model for this kind of question, say in the report that it wasn't applied.
+
 **crucible 1 — Claude (Task subagent):**
-Launch a `general-purpose` Task subagent (no model pin; it inherits the session model). The subagent prompt:
+Launch a `general-purpose` Task subagent (model as above). The subagent prompt:
 ```
 Read {run-dir}/question-{N}.md and answer it. Don't edit any files. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. Do not hedge. State your recommendation clearly.
 ```
@@ -147,7 +149,7 @@ You are acting as [ROLE]. Read {run-dir}/question-{N}.md and answer it from that
 Don't edit any files. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words.
 Do not hedge. State your recommendation clearly.
 ```
-Launch all 3 in parallel (single message, 3 Agent tool calls, no model pin so they inherit the session model). In the synthesis, attribute as "Claude (Pragmatist)", "Claude (Skeptic)", etc. and put the line that fits directly under the report's first heading:
+Launch all 3 in parallel (single message, 3 Agent tool calls, model as set in Iteration 1). In the synthesis, attribute as "Claude (Pragmatist)", "Claude (Skeptic)", etc. and put the line that fits directly under the report's first heading:
 - Every CLI you called failed: "Claude-only: Codex and Gemini were unavailable. The perspectives differ by role, not by model."
 - Consent refused: "Claude-only: external models are turned off for this repo. The perspectives differ by role, not by model."
 - No consent recorded, unattended: "Claude-only: external-model consent isn't recorded for this repo. The perspectives differ by role, not by model."
