@@ -17,8 +17,8 @@ Find recurring friction, mistakes, stale rules, and workflow improvements across
 Invoked via `/hindsight`. Optional arguments:
 - `window=<duration>`: eg `window=7d`, `window=3sessions` (default: max(since last hindsight, last 14 days), or last 14 days if no prior hindsight)
 - `--viz`: after wrap-up, generate a visual HTML report (Organic Earth style) saved to your local reports directory. Off by default. When active, print at Phase 0: "Visual report will be saved locally at the end." The `--viz` flag does NOT affect Phases 0-3e; it only triggers Phase 3f after everything else is done.
-- `--auto`: non-interactive automation mode. Skips Phase 3c (AskUserQuestion) and Phase 3d (user-driven finding review). Instead: auto-applies LOW/MED NEEDS_APPROVAL findings without prompting, except edits to context files (see [Rule files](#rule-files)); logs HIGH/CRITICAL NEEDS_APPROVAL findings to `~/.claude/state/overnight-flags.md` for human review; writes the full report automatically; exits. Use when invoked from rem-sleep or other automated pipelines where no user is present.
-- `--rules-only`: with `--auto`, narrows what gets auto-applied to rule additions and updates in your rule files (see [Rule files](#rule-files)). Every other LOW/MED NEEDS_APPROVAL finding (skill or code edits, settings, other files) is logged to overnight-flags instead of applied. rem-sleep passes this. Ignored without `--auto`.
+- `--auto`: non-interactive automation mode. Skips Phase 3c (AskUserQuestion) and Phase 3d (user-driven finding review). Instead: auto-applies LOW/MED NEEDS_APPROVAL findings without prompting, except edits to context files (see [Rule files](#rule-files)) and changes that loosen a safety rule; logs HIGH/CRITICAL NEEDS_APPROVAL findings to `~/.claude/state/overnight-flags.md` for human review; writes the full report automatically; exits. Use when invoked from rem-sleep or other automated pipelines where no user is present.
+- `--rules-only`: with `--auto`, narrows what gets auto-applied to rule additions and updates in your rule files (see [Rule files](#rule-files)), still excluding any that loosen a safety rule. Every other LOW/MED NEEDS_APPROVAL finding (skill or code edits, settings, other files) is logged to overnight-flags instead of applied. rem-sleep passes this. Ignored without `--auto`.
 
 ### Rule files
 
@@ -282,7 +282,7 @@ collection_results: {
 After all subagents return and pass validation, synthesize their outputs:
 
 1. **Merge findings** from all 3 subagents into a single list.
-2. **Deduplicate**: if two findings describe the same pattern from different sources, merge them (combine evidence, keep the higher severity).
+2. **Deduplicate**: if two findings describe the same pattern from different sources, merge them (combine evidence, keep each item's `scope`, keep the higher severity).
 3. **Classify** each finding into a taxonomy category. If a finding doesn't fit, add to `uncategorized` and flag for taxonomy review.
 4. **Score severity** using:
    - CRITICAL: causes data loss, sends wrong messages externally, or violates safety rules
@@ -301,9 +301,10 @@ After all subagents return and pass validation, synthesize their outputs:
    - What to change (specific file, rule, memory entry, or behavior)
    - Auto-apply tier: AUTO_APPLY (internal skill state only), NEEDS_APPROVAL (any user file/memory), DISCUSS (ambiguous)
    - Alternatives with pros/cons
+   - For a rule drawn from corrections, match its scope to the `scope` of the evidence. If every correction came from one repo, task or tool, name it in the rule. If they span several, or the user stated the rule generally, write a general rule, not a list of the places it came up. If the evidence doesn't show the scope, set the tier to DISCUSS
 10. **Promote recurring corrections (3+ threshold):** For any Memory Auditor finding tagged as a promotion candidate (3+ occurrences of the same correction topic), generate a concrete promotion action:
-   - Draft the rule text for the target file the Memory Auditor named (one of the resolved [rule files](#rule-files), chosen by the purpose its `rule_files` entry gives; or a specific skill/command). With no rule files, draft the rule without a target file
-   - Set auto-apply tier to NEEDS_APPROVAL (writes to user files)
+   - Draft the rule text, with the scope from step 9, for the target file the Memory Auditor named (one of the resolved [rule files](#rule-files), chosen by the purpose its `rule_files` entry gives; or a specific skill/command). With no rule files, draft the rule without a target file
+   - Set auto-apply tier to NEEDS_APPROVAL (writes to user files), or DISCUSS if step 9 calls for it
    - Include the memory IDs to deduplicate/delete after promotion. Delete them only once the rule has been written to its target file and read back; if the promotion is logged instead of applied, keep them (the individual corrections become redundant once the pattern is codified)
    - Present in Phase 3 with a distinct `[PROMOTE]` tag so promotions are visually distinct from regular findings
 11. **Execute AUTO_APPLY** actions (internal state only: rotate old log files, remove the files that versions before 0.3.2 left readable in `/tmp`, if you own them: `hindsight_fingerprints.json`, `hindsight_sessions.json`, `hindsight_memory_pending` and `hindsight_ws_*`, and nothing else there, remove fingerprint files older than 90 days from `~/.claude/hindsight/fingerprints/`). Remove files with `trash <path>`, never `rm`, and list the trashed paths in the changelog. `trash` is not pre-approved: if it is denied, leave the files, list them in the changelog as not removed, and carry on.
@@ -416,6 +417,12 @@ Format rules:
    - Never edit or create a path in `config.missing_files`.
    - Never edit a path in `config.context_files`.
    - If `rules_only` is true, apply nothing except rule additions and updates in those files.
+   - Never apply a change that loosens a safety rule, whatever its severity and even in a rule file.
+     - A safety rule is about confirmations, permissions, deletion, external actions, secrets, privacy, client data, or which tests must run or pass. Changing only the command that runs the same tests is not a safety change.
+     - Loosening means adding, editing, moving, merging or removing text so that the rule asks for less, covers fewer cases or gains an exception.
+     - If you can't tell whether a rule is a safety rule, or whether a change loosens it, don't apply it.
+     - Log it once, as `- [ ] [SEV] loosens-safety-rule: <pattern> — <proposed_action> (current rule: <text>; came from: <situation>)`, all on one line. This replaces the other log formats below, including the ones for HIGH, CRITICAL and DISCUSS findings.
+   - Apply a rule only with the scope step 9 of Phase 2 gives it. If the drafted text is broader or narrower than its evidence, log it instead.
    - If `config.status` is `invalid`, or `config` is absent from the state file, apply nothing.
 
    Before the first auto-edit to any file, run `python3 "${CLAUDE_SKILL_DIR}/scripts/hindsight_config.py" backup <file>`. It prints the backup's location and never overwrites an earlier one. If it exits non-zero, do not edit that file.

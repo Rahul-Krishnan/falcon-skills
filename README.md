@@ -84,6 +84,7 @@ None of these is required. Hindsight works on live transcripts alone.
 - Claude Code asks before writing under `~/.claude`, and an allow rule doesn't change that. An unattended `--auto` run that is denied keeps its reports and state in a private folder under `/tmp` and lists where, and logs rule edits as held back.
 - To let `--auto` runs save their results anyway, add `"unattended_saves": true` to `~/.claude/hindsight/config.json`. It's off by default because it skips a prompt that Claude Code shows on purpose. It covers four things: `last-retro.json`, the changelog and the report under `~/.claude/hindsight/`, and new checklist lines in `~/.claude/state/overnight-flags.md`. Rule edits still need approval. The text comes from your past sessions, and later sessions may read it, so leave this off if those sessions handle content you don't trust.
 - The full pipeline runs several minutes and spins up subagents.
+- `--auto` never applies a change that loosens a safety rule, even with a narrow exception. That covers rules about confirmations, permissions, deletion, external actions, secrets, privacy, client data and which tests must run or pass. It logs those in `~/.claude/state/overnight-flags.md` for you to decide. This is an instruction to the model, not a hard block.
 - Findings are heuristic. Review proposed changes before applying them (or use `--auto` only when you trust the window).
 
 ## unslop-code
