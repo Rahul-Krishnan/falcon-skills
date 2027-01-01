@@ -1,6 +1,23 @@
 # falcon-skills
 
-A small marketplace of practical Claude Code skills and hooks. Ships twelve plugins: **hindsight**, **unslop-code**, **context-contradiction-checker**, **hone**, **big-brain**, **debate**, **crucible**, **enforce-trash** (deprecated), **time-tick**, **wrap-up-nudge**, **session-activity-monitor**, and **unslop-talk**.
+A small marketplace of Claude Code skills and hooks, published from my own setup. You can install any of them separately.
+
+They're written for Claude Code, with partial support for Codex and Antigravity (`agy`). big-brain, debate, unslop-code, and crucible work in all three, though crucible may need to run outside the sandbox. wrap-up-nudge and unslop-talk also work in Codex. The rest work only partly, or not at all, outside Claude Code. See [Works with](#works-with) before you install one there.
+
+| Plugin | What it does |
+|---|---|
+| [hindsight](#hindsight) | Finds mistakes and friction that keep coming up across your sessions |
+| [unslop-code](#unslop-code) | Finds AI code slop, and fixes what you approve |
+| [context-contradiction-checker](#context-contradiction-checker) | Finds instructions that contradict each other across your rules, skills, hooks, and settings |
+| [hone](#hone) | Improves a skill, command, hook, or script by testing what it produces |
+| [big-brain](#big-brain) | Stress-tests an idea, plan, or decision |
+| [debate](#debate) | Has subagents with different personas argue a topic |
+| [crucible](#crucible) | Asks Claude, Codex, and Gemini the same question and follows up where they disagree |
+| [enforce-trash](#enforce-trash) | Deprecated. Blocks `rm` and points Claude at `trash` |
+| [time-tick](#time-tick) | Tells Claude the current time |
+| [wrap-up-nudge](#wrap-up-nudge) | Tells Claude when you're working late |
+| [session-activity-monitor](#session-activity-monitor) | Nudges Claude when a session is going in circles |
+| [unslop-talk](#unslop-talk) | Checks Claude's replies for AI writing tells |
 
 ## Quick Start
 
@@ -21,7 +38,7 @@ Add the marketplace, then install the plugin you want:
 /plugin install unslop-talk@falcon-skills
 ```
 
-Then run them:
+Then run the skills (the hook plugins work on their own once installed):
 
 ```
 /hindsight
@@ -46,7 +63,7 @@ These plugins are written for Claude Code. Codex and Antigravity can install all
 | crucible | Yes | Yes, once you let the other two CLIs run outside Codex's sandbox | Yes, but Codex may need to run outside Antigravity's sandbox |
 | hone | Yes | No: it runs its tests through Claude Code | No: same reason |
 | hindsight | Yes | No: it reads Claude Code's session history | No: same reason |
-| enforce-trash (deprecated) | Yes | **No: `rm` is not blocked** | **No: `rm` is not blocked** |
+| enforce-trash (deprecated) | Yes | **No: `rm` isn't blocked** | **No: `rm` isn't blocked** |
 | time-tick | Yes | Partly: the time comes with each prompt, not during a turn | No: it has no prompt hook |
 | wrap-up-nudge | Yes | Yes | No: it has no prompt hook |
 | session-activity-monitor | Yes | Partly: counts searches, but not file edits or subagents | No: it doesn't recognize Antigravity's tool calls |
@@ -96,16 +113,15 @@ Flags combine, eg `/hindsight window=30d --roast --viz`.
 ### When to use it
 
 - You feel like you keep making the same mistakes across sessions and want them named.
-- Your CLAUDE.md / rules have drifted, contradict each other, or reference dead projects.
+- Your CLAUDE.md / rules are out of date, contradict each other, or mention dead projects.
 - You want a periodic checkup on your Claude Code workflow.
 
-It is not for single-session questions like "what did I do last session." Those are session-history lookups, not cross-session retrospectives.
+It isn't for single-session questions like "what did I do last session." Those are session-history lookups, not cross-session retrospectives.
 
 ### Optional enhancements
 
 - **session-history skill**: if installed, hindsight uses its `cclog.py` for a more robust transcript parser. Without it, hindsight falls back to a built-in parser.
 - **A memory MCP server**: if you run one exposing `memory_recall`, the memory auditor will analyze your stored corrections and preferences for staleness and contradictions. Without it, that subagent is skipped.
-
 - **Rule files outside `~/.claude/CLAUDE.md`**: if your standing rules live elsewhere, list them in `~/.claude/hindsight/config.json` (`rule_files` maps each file to what belongs in it, `context_files` are scanned but never auto-edited). Promoted rules and `--rules-only` edits go to the rule files. Without the config, or without a `rule_files` key, hindsight uses `~/.claude/CLAUDE.md`. An empty `rule_files` means no rules are auto-edited, and a config that can't be read or has an unknown key stops every auto-edit; hindsight logs its proposals for you instead.
 
 None of these is required. Hindsight works on live transcripts alone.
@@ -130,7 +146,7 @@ Detect and roast AI code slop: the redundant, unreadable, over-complicated patte
 - Flags slop across a 13-pattern taxonomy: comments that narrate obvious code, vacuous tests (`assertTrue(True)`), abstraction inflation, phantom parameters, defensive over-engineering, dead code, corporate jargon, and chatbot bleed (assistant chatter that leaked into source).
 - Rates each finding CRITICAL / HIGH / MEDIUM / LOW, with the snippet and a proposed fix.
 - Lets you choose what to fix: all, by severity, one at a time, or report only.
-- **Verifies behavior held.** After applying any fix it runs the narrowest available check (project test runner, else typecheck/lint) and reverts the fix if the check fails. Removing "dead" code that turned out to be load-bearing gets caught here, not in your next deploy.
+- **Checks that behavior didn't change.** After applying any fix it runs the narrowest available check (project test runner, else typecheck/lint) and reverts the fix if the check fails. If some "dead" code turns out to be in use, your tests can catch it here instead of in your next deploy.
 
 ### Usage
 
@@ -154,23 +170,23 @@ It only finds surface-level code-quality issues. It's not a security audit, a pe
 ### Limitations
 
 - Fix mode edits your files. Commit (or stash) before you let it write, so `git` is your undo. The default scan target is exactly the work you haven't committed yet. Use `--auto` for a read-only pass.
-- The behavior gate is only as good as your project's tests. In a repo with no test command and no typecheck, it can't verify that a fix preserved behavior, and it says so rather than pretending otherwise.
-- Slop detection is heuristic and has taste baked in, so some findings are judgment calls. Read them before you accept them.
+- The behavior gate is only as good as your project's tests. In a repo with no test command and no typecheck, it can't verify that a fix preserved behavior, and it tells you so.
+- Slop detection is heuristic and partly a matter of taste, so read the findings before you accept them.
 - Fix modes need `python3` on the PATH to create the private folder for their undo copies. Without it, `--auto` and `--review` still report, but can't resume after a context compaction.
 
 ## context-contradiction-checker
 
-Your Claude Code context accretes. You add a rule to CLAUDE.md, another to a skill, a third to a hook, and six months later they quietly contradict each other. Claude picks one and you never find out why it ignored the other. This skill finds those collisions.
+Claude Code instructions pile up. You add a rule to CLAUDE.md, another to a skill, a third to a hook, and six months later they contradict each other. Claude picks one, and you never find out why it ignored the other. This skill finds those collisions.
 
 ### What it does
 
-- Scans every active context source at both layers, user and project: `CLAUDE.md`, `./AGENTS.md`, `.claude/rules/*.md`, other `~/.claude/*.md` files, skills (`~/.claude/skills/` and `./.claude/skills/`), hooks, and `settings.json` / `settings.local.json` (hook triggers, tool permissions, behavioral flags). Cross-layer collisions, where a project rule quietly overrides a user rule, are the ones it most wants to catch.
+- Scans every active context source at both layers, user and project: `CLAUDE.md`, `./AGENTS.md`, `.claude/rules/*.md`, other `~/.claude/*.md` files, skills (`~/.claude/skills/` and `./.claude/skills/`), hooks, and `settings.json` / `settings.local.json` (hook triggers, tool permissions, behavioral flags). The collisions that matter most are cross-layer, where a project rule overrides a user rule without you noticing.
 - Extracts the directives and groups them by topic.
 - Classifies each collision:
   - **CONFLICT**: two directives directly oppose each other ("always use tabs" vs "always use spaces").
   - **TENSION**: not contradictory, but confusing together ("be concise" vs "always explain your reasoning in detail").
   - **OVERLAP**: the same rule stated twice, wasting context window.
-- Scores each finding 0-100 for confidence and reports only those at 70 or above, so you get real collisions instead of a wall of maybes.
+- Scores each finding 0-100 for confidence and reports only those at 70 or above, so you don't have to read through a long list of maybes.
 - Offers an interactive fix menu.
 
 ### Usage
@@ -187,36 +203,29 @@ Your Claude Code context accretes. You add a rule to CLAUDE.md, another to a ski
 ### When to use it
 
 - Claude keeps ignoring a rule you're sure you wrote down.
-- Your CLAUDE.md has grown by accretion and you've never audited it.
-- You've just merged rules from several sources and want to know what fights.
+- Your CLAUDE.md has grown over time and you've never audited it.
+- You've just merged rules from several sources and want to know which ones conflict.
 
 It reads instruction files, not code. It's not a linter or a code reviewer.
 
 ### Limitations
 
 - Needs `python3` on the PATH.
-- Judgment calls are heuristic. A TENSION is a suggestion to look, not a verdict.
+- Judgment calls are heuristic. Treat a TENSION as a suggestion to take a look.
 - It reports on the context sources it can find on disk. Rules that live only in a system prompt or an MCP server's instructions are invisible to it.
 - Survives context compaction via a state file in `/tmp`, keyed on the session ID, but a very large context set still takes a while to walk.
 
 ## hone
 
-Hone improves an existing skill, command, hook, or script by checking what it
-produces on representative tasks. It preserves the user's requirements, compares a
-candidate with the current version, and removes instructions that no longer help.
-Model migrations can also compare each target with no skill loaded.
+Hone improves an existing skill, command, hook, or script by checking what it produces on representative tasks. It keeps your requirements, compares the new version with the current one, and removes instructions that no longer help. For a model migration, it can also compare each model with no skill loaded.
 
 ### What it does
 
-- Defines outcome checks before editing, using actual output assertions and
-  independent judgment where the task needs it.
-- Separates capability advice, user preferences, and operational knowledge so a
-  simpler skill still does the job the user asked for.
-- Inspects artifacts and native execution logs. Executor-written summaries do not
-  stand in for observed tool calls, and simulations stay distinct from real runs.
-- Protects source edits and concurrent work with snapshots and a scope guard.
-- Reports improvements, regressions, unchanged results, uncertainty, and blockers
-  with evidence. It does not assign a composite grade.
+- Defines the outcome checks before it edits anything. They check the actual output, with independent judgment where the task needs it.
+- Keeps capability advice, your preferences, and operational knowledge separate, so a simpler skill still does the job you asked for.
+- Inspects the files produced and the native execution logs. A summary written by the model that ran the task doesn't count as proof of a tool call, and simulations are reported separately from real runs.
+- Snapshots your source files before editing, and stops if anything outside the intended files changed, including changes made by someone else while it ran.
+- Reports improvements, regressions, unchanged results, uncertainty, and blockers, with evidence. It doesn't give a composite grade.
 
 ### Usage
 
@@ -230,28 +239,20 @@ Model migrations can also compare each target with no skill loaded.
 /hone my-skill --resume /path/to/v3/state.json
 ```
 
-`--rounds` is a maximum, not a requirement to keep editing. `--rounds 0` evaluates
-without edits. `--auto` proceeds within existing authorization; it does not permit
-publication or live external side effects. `--target` was retired because legacy
-composite thresholds do not define outcome success.
+`--rounds` is a maximum, so hone can stop earlier. `--rounds 0` evaluates without editing. `--auto` works within the permissions you've already given; it doesn't allow publishing or live external side effects. `--target` was retired because the old composite thresholds don't say whether the outcome was good.
 
 ### Evidence and compatibility
 
-Each run writes a versioned `outcome-report.json` under
-`~/skill-eval/<artifact>/<run-id>/`. Callers must read the exact run and verify its
-identity. V2 reports, caches, and interrupted states remain historical records;
-they cannot be compared with v3 outcomes or resumed into the new workflow.
+- Each run writes a versioned `outcome-report.json` under `~/skill-eval/<artifact>/<run-id>/`. If another tool reads the report, it must read that exact run and verify its identity.
+- V2 reports, caches, and interrupted runs are kept as history. You can't compare them with v3 outcomes or resume them in the new workflow.
+- The report lists the models and configurations actually tested, any missing evidence, and whether results came from simulation or execution.
+- The older Python scorers are still here for anything that already uses them, and their interfaces haven't changed. The current workflow uses the phase references and outcome checks, not the old enrichment, process-compliance composite, or grade-driven loop.
 
-Hone needs `python3` on the PATH. It currently orchestrates through Claude Code. Evaluating another model requires
-an available harness and permissions for that target. The report identifies actual
-models and configurations tested, missing evidence, and whether results came from
-simulation or execution. A small suite can verify a specific repair without proving
-that a skill is universally better or unnecessary.
+### Limitations
 
-Existing Python scorers are retained for historical consumers, and their interfaces
-are unchanged. The live workflow uses the phase references and outcome checks,
-not the legacy enrichment, process-compliance composite, or grade-driven loop.
-
+- Needs `python3` on the PATH.
+- It currently runs through Claude Code. To evaluate another model, you need a harness and permissions for that model.
+- A small suite can verify a specific repair, but it can't prove that a skill is better in every case, or that you don't need it.
 
 ## big-brain
 
@@ -260,7 +261,7 @@ Structured analysis of an idea, plan, proposal, or decision. It works through fi
 ### What it does
 
 - Covers feasibility, risk, alternatives, second-order effects, and what's missing. It never skips one or folds two together.
-- Opens each dimension with a one-line verdict. "It depends" is not allowed; "Unclear" is, with what would settle it.
+- Opens each dimension with a one-line verdict. "It depends" isn't allowed. "Unclear" is, as long as it says what would settle it.
 - Scales depth to the decision. A reversible choice that touches one component gets two or three sentences per dimension. An architecture or career decision gets full depth.
 - Ends with a synthesis that connects the dimensions, an overall verdict (Proceed / Proceed with caveats / Rethink / Don't do this), and "the one thing" to fix or prove before moving.
 - Invoked by name on something that isn't a decision or plan (a math problem, a factual question), it redirects without answering.
@@ -283,19 +284,18 @@ With thin input it asks one clarifying question, then proceeds. `--auto` skips t
 
 ### Limitations
 
-- It reasons from what you give it and what it can read in the repo. It does not research the market or run experiments.
+- It reasons from what you give it and what it can read in the repo. It doesn't research the market or run experiments.
 - One model, one pass. For several models checking each other, or personas arguing, use a different tool.
-
 
 ## debate
 
-Spawns subagents with assigned personas to argue a topic. Each one writes to a shared scratchpad, reads what the others wrote, and responds. It ends with a summary of where they disagreed. There is no forced consensus and no winner.
+Spawns subagents with assigned personas to argue a topic. Each one writes to a shared scratchpad, reads what the others wrote, and responds. It ends with a summary of where they disagreed, without forcing a consensus or picking a winner.
 
 ### What it does
 
 - Runs one subagent per persona in parallel. Defaults are Advocate, Skeptic, and Realist; you can name your own.
 - Round 1 is opening positions. In later rounds each persona reads every earlier statement and rebuts.
-- Keeps personas committed. A Skeptic who starts agreeing has failed the role.
+- Tells the personas to stay in role, eg the Skeptic shouldn't start agreeing.
 - Passes on what the personas need to know. If you say "debate this" about a plan in the conversation, they get a short neutral summary of it.
 - Writes every statement to its own directory, `/tmp/debate-<timestamp>-<suffix>/`, so the full exchange is there to read afterward.
 - Summarizes the core disagreements, what went undisputed, the sharpest exchange, and what stays unresolved.
@@ -317,15 +317,14 @@ If a persona fails, the debate goes on without it for that round. If every perso
 
 - You want distinct viewpoints argued out, not a balanced summary.
 - You want to hear how specific roles would react to a proposal.
-- An idea needs to survive disagreement before you commit to it.
+- You want to hear the arguments against an idea before you commit to it.
 
 ### Limitations
 
 - Every persona is the same underlying model, so the diversity comes from the roles, not from different training. That model is Sonnet in Claude Code and the tool's own default in Codex or Antigravity.
 - Cost grows with personas times rounds. Three personas over two rounds is six subagent runs.
-- It maps a disagreement. It does not settle one.
+- It shows you where the disagreement is, but it doesn't settle it.
 - The files under `/tmp` can be read by other accounts on the same machine, and they can include details from your conversation. Delete the directory when you're done, or don't use this on a shared machine for anything private.
-
 
 ## crucible
 
@@ -336,7 +335,7 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 - Searches the repo first and writes a self-contained question with file paths, patterns, and constraints. It leaves out secrets and personal details. Codex and Gemini get that question, not your conversation.
 - Launches all three in parallel: a Claude subagent, `codex exec`, and `agy` for Gemini. Both CLIs run with file changes turned off. `agy` starts outside your repo, because it would run the repo's own hooks and MCP servers. Codex runs without your Codex rules, MCP servers, config, or the apps connected to your ChatGPT account.
 - Scores each round as CONVERGED, PARTIAL, or DIVERGENT. PARTIAL triggers a follow-up aimed at the disagreement, up to three rounds. If it's still 2-1 after that, you get the majority's recommendation with the dissent spelled out.
-- With no majority, it reports every position with vote counts and stops. It does not pick a winner.
+- With no majority, it reports every position with vote counts and stops, without picking a winner.
 - Writes a synthesis that attributes each point to the model that made it.
 - Saves the question and every answer in a directory under `/tmp`, so a finished answer isn't requested twice and you can read the originals.
 
@@ -347,15 +346,21 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 /crucible --auto is the retry logic in the sync worker safe under partial failure
 ```
 
-### Requirements and consent
+### Requirements
 
 - The `codex` CLI and the `agy` (Antigravity) CLI, both signed in. The `agy` call also needs `python3` on the PATH. If one is missing, crucible carries on with two models. If both are, it falls back to three Claude subagents with different roles and says so.
 - It also runs from Codex and Antigravity. The tool you're in answers for its own model and calls the other two, so there you need the `claude` CLI signed in instead of that tool's own, version 2.1.169 or later. Their sandboxes can block those calls, so expect to be asked to let them run outside the sandbox. If you run Antigravity on a Claude model, only two models answer: Claude and Codex.
+
+### Privacy and consent
+
 - Crucible sends code context from your repo to Anthropic, OpenAI and Google, through the tool you're in and the other two CLIs. The first run in a repo asks whether to allow that and records the answer in `~/.config/falcon-skills/crucible-consent.json`, outside the repo, so a repo you clone can't answer for you. A repo can opt out for everyone by committing `.claude/crucible.json` containing `{"external_models": false}`. An answer saved as `true` by an earlier version covers OpenAI and Google only, so Codex and Antigravity ask about Anthropic before calling `claude`. Unattended runs never ask: they skip any provider you haven't allowed, and with no recorded consent they use only the tool you're in.
 - **Using only the tool you're in is enforced only in Claude Code, with the plugin installed.** There, the reviewers can only read files. In Antigravity, the skill starts reviewers that can't run commands, but that depends on the model following it. In Codex, a plugin can't limit reviewers at all: they're told not to run other AI tools, but nothing blocks them. In one of our Codex tests, before we added that instruction, a reviewer ran `claude` because the repo's `AGENTS.md` named a Claude model. If the question must not reach another provider, don't rely on this setting alone in Codex, in Antigravity, or in Claude Code if you copied the skill without installing the plugin.
 - **The CLIs can open files themselves**, anywhere your account can read, inside or outside the repo. What each one reads goes to its provider. If that isn't acceptable, choose to use only the tool you're in. Its own provider still gets the context.
 - Your `agy` rules that deny reading a file or folder still apply to Gemini, and so do ones that ask first, which count as a no here. That includes rules you saved for other `agy` projects, so one that denies `read_file(src)` elsewhere blocks `src` in this repo too. If a rule blocks crucible's own question file, Gemini is skipped with an error that names the rule. Don't rely on wildcard rules such as `read_file(*.pem)`: in our tests `agy` 1.6.6 ignored them.
 - Gemini can't open `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.staging`, `.npmrc`, `.pypirc`, `.netrc` or `.git-credentials` at the top of the repo, or anything in `.git`, `.vscode` or `.cache` there. **It can still open other files that hold secrets**, including `.env` files in subfolders. Add an `agy` rule with the full path for any it mustn't read.
+
+### Which model each reviewer uses
+
 - In Claude Code, the Claude reviewer runs on your session's model. To use another one for certain questions, say so in your `CLAUDE.md`, eg "use Opus for security and architecture reviews". From Codex or Antigravity, it runs on the model in your Claude user settings, or the `claude` CLI's default. Your instructions don't change that, and the report says so if they name a model.
 - Codex runs its built-in default model, since it ignores `~/.codex/config.toml`. To pin one, add `-m <model>` to the `codex` command in the skill.
 - Gemini runs on your `agy` default model, which has to be a Gemini model. `agy` can also run Claude models, and that answer would be counted as Gemini's. To pin one, add `--model` to the `ask_gemini.py` command in the skill, using a name from `agy models`.
@@ -363,15 +368,14 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 ### When to use it
 
 - A design or architecture question where a wrong answer is expensive.
-- You want disagreement surfaced before you commit, not after.
+- You want to hear the disagreement before you commit.
 
 ### Limitations
 
 - Slow, and it spends tokens on three providers. Don't use it for quick factual lookups.
-- Agreement between models is evidence, not proof. They can share a blind spot.
+- Models can share a blind spot, so don't treat agreement between them as proof.
 - The files under `/tmp` can be read by other accounts on the same machine.
 - The Claude-only fallback is weaker than real model diversity.
-
 
 ## enforce-trash
 
@@ -428,7 +432,7 @@ If you have the plugin, add the rules first. The plugin blocks all 104 of those 
 
 ### The plugin
 
-A best-effort guard against accidental `rm` in the Bash and Monitor tools. When a command would run `rm`, it is denied before it executes and Claude is told to use `trash`, so a deletion stays recoverable. It is not a sandbox.
+A best-effort guard against accidental `rm` in the Bash and Monitor tools. When a command would run `rm`, it is denied before it executes and Claude is told to use `trash`, so a deletion stays recoverable. It isn't a sandbox.
 
 ### What it does
 
@@ -441,7 +445,7 @@ A best-effort guard against accidental `rm` in the Bash and Monitor tools. When 
 
 ### Usage
 
-Nothing to run. Once installed, it applies to every Bash and Monitor call in the session. You need a `trash` command on your PATH: macOS 15 and later ship one. On macOS 14 and earlier, and on Linux, install one such as `trash-cli`.
+Nothing to run. Once installed, it applies to every Bash and Monitor call in the session. It needs the same `trash` command as the permission rules above.
 
 ### When to use it
 
@@ -457,7 +461,6 @@ Nothing to run. Once installed, it applies to every Bash and Monitor call in the
 - It covers the Bash and Monitor tools only.
 - It is a function-hook plugin (`hooks/register.ts`), so it needs a Claude Code build that loads hook modules. It was tested on Claude Code 2.1.356. Its tests run with `claude plugin test plugins/enforce-trash`. The detector's cases also run without Claude Code, on Node 24: `node --test plugins/enforce-trash/hooks/test_detect.mjs`.
 
-
 ## time-tick
 
 Gives Claude a clock. The current time arrives with every prompt, and again every couple of minutes while a long turn of tool calls is running.
@@ -466,7 +469,7 @@ Gives Claude a clock. The current time arrives with every prompt, and again ever
 
 - On each prompt, adds `Current time: Friday 2026-12-18 14:39 PST` to Claude's context.
 - During a turn, adds the same line after a batch of tool calls, whether or not they succeeded, at most once every two minutes. The main conversation and each subagent keep their own timer. Without this, Claude's sense of time is frozen at the moment you sent the prompt, however long the turn runs.
-- Stays out of the way: no output between ticks, and it always exits 0.
+- Prints nothing between ticks, and always exits 0.
 
 ### Usage
 
@@ -479,10 +482,9 @@ Nothing to run. Set `TIME_TICK_INTERVAL` (whole seconds, default 120) to change 
 
 ### Limitations
 
-- It reports the machine's local time and zone. It does not know your calendar.
+- It reports the machine's local time and zone. It doesn't know your calendar.
 - The in-turn tick fires only after tool calls, so a turn that is pure text generation gets no update.
 - The in-turn tick uses the `PostToolBatch` hook event, so it needs a Claude Code version that has it. It was tested on 2.1.358. Without that event, the time still arrives with every prompt.
-
 
 ## wrap-up-nudge
 
@@ -500,18 +502,17 @@ Nothing to run. To move the window, set `WRAP_UP_START` and `WRAP_UP_END` to hou
 
 ### When to use it
 
-- You lose track of time in long sessions and want a second voice to notice.
+- You lose track of time in long sessions and want a reminder.
 
 ### Limitations
 
 - It only adds context. Whether and how Claude brings it up depends on Claude and on your other instructions.
-- It knows the clock, not how long you have been working. A session that starts at 23:00 gets nudged on its first prompt.
+- It only looks at the clock, not at how long you've been working. A session that starts at 23:00 gets nudged on its first prompt.
 - It also fires on prompts you didn't type, such as loop iterations, scheduled tasks and background agents reporting back. An overnight run can be told you're working late while you're asleep, and that uses up the hour, so your next prompt may get no nudge.
-
 
 ## session-activity-monitor
 
-Counts what Claude does in a session and nudges it when the counts say it is going in circles. The checks are code, because "don't thrash" written as a prompt rule is the kind of rule a model stops following deep into a long session.
+Counts what Claude does in a session and nudges it when the counts say it is going in circles. The checks are code because a model tends to stop following a prompt rule like "don't thrash" deep into a long session.
 
 ### What it does
 
@@ -519,7 +520,7 @@ Counts what Claude does in a session and nudges it when the counts say it is goi
 - **Search cascade**: 20 searches, then 40. A search is a Glob or Grep call, or a Bash command that runs `grep`, `rg`, `find` or similar as its own step, since most installs have no Glob or Grep tool. Claude is told that broad patterns beat narrow ones, then that a subagent can take over. A subagent is told it may have enough to report back.
 - **Subagent sprawl**: 10 subagents spawned. Claude is told that fewer, broader ones need less coordination.
 - **Large session**: the transcript passes 6 MB. Claude is told that notes saved to a file survive compaction.
-- The main conversation and each subagent have their own write and search counts, so the nudge reaches whoever earned it. Subagents spawned are counted for the whole session, and the transcript nudge goes only to the main conversation.
+- The main conversation and each subagent have their own write and search counts, so the nudge goes to whichever one caused it. Subagents spawned are counted for the whole session, and the transcript nudge goes only to the main conversation.
 - Each nudge fires once per threshold, as context after the tool call. Nothing is blocked.
 
 ### Usage
@@ -532,19 +533,18 @@ Nothing to run. Thresholds are environment variables: `ACTIVITY_WRITES_WARN` (6)
 
 ### Limitations
 
-- It counts calls, it does not judge them. Twelve edits to one file can be legitimate, so the nudge is advice, not a stop.
+- It counts calls without judging them. Twelve edits to one file can be legitimate, so treat the nudge as advice.
 - Counts last the whole session. Edits to one file spread over a day of separate tasks add up.
-- The size of the transcript does not show how full the context is, because the file keeps growing after a compaction.
-- A Bash command counts as one search however many it runs, and a search after a pipe, such as `ls | grep foo`, is not counted.
+- The size of the transcript doesn't show how full the context is, because the file keeps growing after a compaction.
+- A Bash command counts as one search however many it runs, and a search after a pipe, such as `ls | grep foo`, isn't counted.
 - On Windows, calls that run in parallel can be missed.
 - Only tool calls that succeed are counted. A failed edit changed nothing, but repeated failing searches go unnoticed.
-- Counts are kept in the temp directory and do not carry across sessions. If they can't be saved, there are no nudges.
+- Counts are kept in the temp directory and don't carry across sessions. If they can't be saved, there are no nudges.
 - Needs `python3` on the PATH.
-
 
 ## unslop-talk
 
-Checks each of Claude's replies for AI writing tells and tells Claude about them on your next prompt. The chat counterpart to unslop-code.
+Checks each of Claude's replies for AI writing tells and tells Claude about them on your next prompt. It's the chat counterpart to unslop-code.
 
 ### What it does
 
@@ -556,7 +556,7 @@ Checks each of Claude's replies for AI writing tells and tells Claude about them
 
 ### Usage
 
-Nothing to run. The feedback is one turn late on purpose: blocking a reply to have it rewritten would cost more than the habit does.
+Nothing to run. The feedback comes one turn late on purpose, because blocking a reply to have it rewritten would cost more than the habit does.
 
 The bundled list is `hooks/patterns.json`. To use your own, copy it to `~/.claude/unslop-talk-patterns.json` and edit that copy, or point `UNSLOP_TALK_PATTERNS` at any file of the same form, such as one you share with other tools. Your list replaces the bundled one, including the two built-in checks, which are its `staccato` and `mic-drop` entries. `UNSLOP_TALK_THROTTLE` sets the seconds between notes (default 300). A value that isn't a number falls back to the default.
 
@@ -567,143 +567,14 @@ The bundled list is `hooks/patterns.json`. To use your own, copy it to `~/.claud
 ### Limitations
 
 - The patterns are opinions. Some, like the em dash rule, are style choices, so trim the list to taste.
-- Regexes have no judgment. A literal use of a flagged word gets flagged too.
+- Regexes can't judge context, so a literal use of a flagged word gets flagged too.
 - It corrects the next reply, not the one that tripped it.
 - Prompts you didn't type (loop iterations, scheduled tasks, background agents reporting back) also collect the note, so your own next prompt may get none.
 - Needs `python3` on the PATH.
 
+## Contributing
 
-## Plugin layout
-
-Every plugin in this marketplace follows the same shape:
-
-```
-plugins/<name>/
-  .claude-plugin/plugin.json         required
-  skills/<name>/                     a skill plugin; dir name matches the plugin name
-    SKILL.md                         required
-    <name>-evals/eval_criteria.json  required, the eval source you edit
-    evals/                           generated native cases for `claude plugin eval`
-    references/                      optional
-    scripts/                         optional
-  agents/<agent>.md                  optional subagents the skill starts
-  hooks/hooks.json                   a hook plugin; command hooks and/or modules
-```
-
-A plugin ships a skill, hooks, or both, and has to ship at least one.
-
-A skill that shells out to its own script must not hardcode an install path. It runs
-both as an installed plugin and as a local skill in `~/.claude/skills/`, and the script
-lives in a different place in each. Write the path as
-`"${CLAUDE_SKILL_DIR}/scripts/..."`, which Claude Code fills in when the skill loads, in
-`SKILL.md` and in `allowed-tools`. It isn't filled in inside other files, such as references.
-Keep the quotes, or the command breaks when the install path has a space. The rule needs the
-same quotes, eg `Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/x.py" *)`, and matches only when the
-command is on one line.
-
-**`plugin.json`** needs `name`, `description`, `version`, `author.name`, and `keywords`.
-Its `name` must match the plugin directory.
-
-**`SKILL.md` frontmatter** needs `name` (matching the plugin), a `description`, and
-`user-invocable` plus `allowed-tools`. `argument-hint` is optional and only belongs on
-skills that take arguments. Put these three at the top level: Claude Code ignores them
-under `metadata:`, so the validator rejects them there.
-
-Write the `description` as a quoted string, never a folded block (`>`). It is the string
-the model matches on to decide whether to invoke the skill, and a block scalar quietly
-inserts newlines into it.
-
-Declare `allowed-tools` explicitly. A skill without it inherits the full default toolset,
-which is more than any of these need. Write one Bash rule per command: `Bash(ls:*), Bash(cat:*)`
-works, while `Bash(ls:*, cat:*)` approves neither. No rule covers `ls`, `cat` or `mkdir` on
-paths outside the project, so use Read and Write for files in `/tmp`. Write also needs approval
-under `~/.claude`, whatever the rules say, so a skill that saves there must handle a denial.
-A typed reply clears a skill's approvals, so ask with `AskUserQuestion` if commands follow.
-
-Name a state file after the session with `${CLAUDE_SESSION_ID}` in `SKILL.md`, so it can be found
-again after a compaction. It is filled in only when the skill loads, and not in `allowed-tools`.
-When it isn't filled in, get the same ID with `printenv CLAUDE_CODE_SESSION_ID`, allowed by that
-exact rule. If a skill can run more than once in a session, give each run its own name. Other
-accounts can read files that Write creates in `/tmp`, so put private ones in a folder with mode
-0700, as `state_dir.py` in unslop-code does.
-
-**`agents/<agent>.md`** is for a subagent that needs fewer tools than the default one, as in
-crucible. Its frontmatter needs a `name` matching the file name, a `description`, and `tools`:
-without `tools`, the subagent can use everything. The skill starts it as `<plugin>:<agent>`, and
-needs a fallback for when it's installed without the plugin. Write `tools` as a plain line
-(`tools: Read, Glob, Grep`), not a YAML list. Antigravity skips an agent written that way, but
-loads one with a list, whose Claude Code tool names it doesn't know. The validator checks the
-frontmatter, and that `SKILL.md` names every agent file and no missing one.
-
-**`eval_criteria.json`** lives in `<name>-evals/` (older skills keep it directly in
-`evals/`, which still validates). `evals/` is regenerated from it, so edit the source,
-not the generated cases. The source needs `project`, a `skill_name` matching the plugin, and a
-non-empty `test_cases` list where each case has `id`, `name`, `prompt`, and `checks`.
-Hone uses `schema_version: 3` and `measurement: "outcomes"`. Each case declares
-`mode` as `simulation` or `execution`; each check has an `id`, `description`,
-`method` (`artifact`, `judgment`, or `trace`), and boolean `required`. Case IDs are
-unique, as are check IDs within a case. Simulation context starts with
-`SIMULATION MODE: do not issue real tool calls.` V3 has no weighted `dimensions`.
-
-Each generated case needs a `tool_used` grader that checks the skill was loaded, in
-`graders/00-loads-the-skill.md`. The validator checks for it. It isn't needed when the prompt starts
-with a slash command, because Claude Code then loads the skill itself, with no Skill call to find,
-or when the case has a `target_skills` list without the skill. Run the suites with
-`claude plugin eval --ablation none`: by default, this grader is shown but doesn't count in the score.
-The `tags` line in each generated `prompt.md` must match the case's `category`, since
-`claude plugin eval --tag` picks cases by it. The validator checks that too.
-
-Unversioned suites retain their legacy contract: a `dimensions` block with exactly
-`task_completion`, `invocation`, `efficiency`, `best_practices`, and `business_impact`,
-weighted to sum to 1.0. Their optional `required_present` and `required_absent` lists
-remain per-case assertions. These legacy measurements are not v3 outcomes.
-
-**`marketplace.json`** at the repo root must list every plugin, and every plugin it lists
-must exist. Each entry needs a `name`, a `description`, and a `source` path that resolves
-to a real directory. Adding a plugin directory without adding it here fails the check, and
-so does the reverse.
-
-**`hooks/hooks.json`** makes a plugin a hook plugin, with or without a skill beside it.
-It is the only place this repo keeps hooks: a `hooks` key in `plugin.json` fails the check,
-and so does a `hooks/` directory with no `hooks.json`. The file needs a non-empty `hooks`
-object, a non-empty `modules` list (function-hook modules), or both. Each event in `hooks`
-maps to a non-empty list of matcher groups, each with its own non-empty `hooks` list.
-
-Every path a command reaches through `CLAUDE_PLUGIN_ROOT` has to exist inside the plugin,
-and every module path has to be a file there: a missing one would otherwise fail only
-after someone installs it. A command with no `CLAUDE_PLUGIN_ROOT` that names a plugin file
-by relative path (`bash hooks/tick.sh`) fails too, because hooks run from the user's
-project. The command check reads paths, not shell, so a path built from a variable or a
-glob is checked only as far as its directory.
-
-Hooks carry no eval suite, so a hook plugin has to ship at least one test next to the
-code: `hooks/test_*.sh`, `hooks/test_*.py` or `hooks/*.test.ts`. CI runs the `.sh` and
-`.py` tests. Function-hook module tests (`*.test.ts`) need the Claude Code CLI and run
-locally with `claude plugin test plugins/<name>`.
-
-**`references/`** is optional. Use it when a skill has content worth splitting out of
-SKILL.md, as hindsight does. Do not create an empty one just to make the trees match.
-
-Descriptions in `marketplace.json`, `plugin.json`, and `SKILL.md` are intentionally
-different: one is for a human browsing plugins, one is for the loader, and one is the
-trigger string the model reads. They describe the same plugin to three different readers.
-The `name` is what has to agree across all three.
-
-**Machine-specific paths** fail the check. Plugins here are published from a live install,
-so an absolute macOS home (`/Users/<name>`) or a personal project tree (`~/Projects`, also
-spelled with `$HOME`) is reported in any file that reads as UTF-8 text. Generated
-directories (`__pycache__`, `grades`, `output`, `node_modules`) are skipped. Use a path under
-`~/.claude`, or make the location configurable.
-
-### Checking it
-
-```
-python3 scripts/validate_structure.py
-```
-
-Exits non-zero and names each violation. It runs on every PR via
-[.github/workflows/validate.yml](.github/workflows/validate.yml). Stdlib only, so there is
-nothing to install.
+The plugin layout, the authoring rules, and the validator that runs on every PR are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

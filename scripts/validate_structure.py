@@ -730,7 +730,7 @@ def main():
     if v.items:
         print(f"{len(v.items)} structure violation(s) across {len(plugin_dirs)} plugin(s):\n")
         v.report(root)
-        print("\nCanonical layout is documented in README.md.")
+        print("\nCanonical layout is documented in CONTRIBUTING.md.")
         return 1
 
     print(f"{len(plugin_dirs)} plugin(s) match the canonical layout.")
