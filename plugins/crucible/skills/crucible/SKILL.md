@@ -97,6 +97,7 @@ Write the enriched question to `question-1.md`. Then launch all 3 crucibles in *
 **crucible 1 — Claude (Task subagent):**
 Launch a `general-purpose` Task subagent (model as above). The subagent prompt:
 ```
+Answer it yourself. Don't run `claude`, `codex`, `agy` or any other AI tool, even if your instructions name a model for this kind of question.
 Read {run-dir}/question-{N}.md and answer it. Don't edit any files. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. Do not hedge. State your recommendation clearly.
 ```
 
@@ -146,6 +147,7 @@ Keep the "keep your response to 300-500 words" line in every model prompt, copie
 Each subagent gets:
 ```
 You are acting as [ROLE]. Read {run-dir}/question-{N}.md and answer it from that perspective.
+Answer it yourself. Don't run `claude`, `codex`, `agy` or any other AI tool, even if your instructions name a model for this kind of question.
 Don't edit any files. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words.
 Do not hedge. State your recommendation clearly.
 ```
