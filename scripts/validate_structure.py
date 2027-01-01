@@ -10,6 +10,7 @@ The canonical layout:
         <name>-evals/eval_criteria.json  required eval source (legacy: evals/eval_criteria.json)
         evals/                           generated native cases (claude plugin eval)
         references/                      optional
+      agents/<agent>.md                  optional subagents the skill starts
       hooks/hooks.json                   a hook plugin; command hooks and/or modules
 
 A plugin ships a skill, hooks, or both, and must ship at least one. Hooks carry no eval
@@ -61,6 +62,8 @@ HOOK_TEST_GLOBS = ("test_*.sh", "test_*.py", "*.test.ts")
 
 KEY_RE = re.compile(r"^( *)([\w-]+):\s*(.*?)\s*$")
 SEQ_ITEM_RE = re.compile(r"^( *)-\s+(.*?)\s*$")
+AGENT_TOOL = r"[A-Za-z][\w-]*(?:\([^()\n]*\))?"
+AGENT_TOOLS_RE = re.compile(rf"^tools:[ \t]*{AGENT_TOOL}(?:[ \t]*,[ \t]*{AGENT_TOOL})*[ \t]*$", re.M)
 # Bash(ls:*, cat:*) is read as one command pattern, so it matches neither command.
 GROUPED_BASH_RE = re.compile(r"Bash\([^)]*,")
 BLOCK_SCALARS = (">", "|", ">-", "|-", ">+", "|+")
@@ -296,6 +299,44 @@ def check_skill_md(skill_dir, name, v):
             "skill inherits the full default toolset",
         )
     # argument-hint is optional: only skills that take arguments need one.
+
+
+def check_agents(plugin_dir, name, v):
+    agents_dir = plugin_dir / "agents"
+    for agent_md in sorted(agents_dir.glob("*.md")):
+        if not agent_md.is_file():
+            v.add(agent_md, "not a regular file")
+            continue
+        fields, error = parse_frontmatter(agent_md)
+        if error:
+            v.add(agent_md, error)
+            continue
+        if "name" not in fields:
+            v.add(agent_md, "frontmatter missing 'name'")
+        elif unquote(fields["name"]) != agent_md.stem:
+            v.add(agent_md, f"frontmatter name '{unquote(fields['name'])}' does not match the file name")
+        description = unquote(fields.get("description", ""))
+        if not description.strip() or description.startswith("#"):
+            v.add(agent_md, "frontmatter missing or empty 'description'")
+        # parse_frontmatter joins a block list into one string, so read the line itself.
+        if not AGENT_TOOLS_RE.search(agent_md.read_text(encoding="utf-8").split("\n---", 1)[0]):
+            v.add(
+                agent_md,
+                "frontmatter needs 'tools' as one plain comma-separated line, eg tools: Read, Glob; "
+                "without it the agent can use every tool, and Antigravity loads a list with "
+                "tool names it doesn't know",
+            )
+
+    skill_md = plugin_dir / "skills" / name / "SKILL.md"
+    if not skill_md.is_file():
+        return
+    text = skill_md.read_text(encoding="utf-8", errors="replace")
+    named = set(re.findall(rf"`{re.escape(name)}:([\w-]+)`", text)) - {name}
+    present = {path.stem for path in agents_dir.glob("*.md") if path.is_file()}
+    for agent in sorted(present - named):
+        v.add(skill_md, f"never names '{name}:{agent}', so nothing starts agents/{agent}.md")
+    for agent in sorted(named - present):
+        v.add(skill_md, f"names '{name}:{agent}', but agents/{agent}.md doesn't exist")
 
 
 def check_evals(skill_dir, name, v):
@@ -666,6 +707,7 @@ def main():
         name = plugin_dir.name
         check_machine_paths(plugin_dir, v)
         check_plugin_json(plugin_dir, name, v)
+        check_agents(plugin_dir, name, v)
 
         skill_dir = plugin_dir / "skills" / name
         has_skills = (plugin_dir / "skills").is_dir()

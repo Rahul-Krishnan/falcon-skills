@@ -65,6 +65,8 @@ If the first round returns nothing relevant, try **broader synonyms** or **paren
 
 Formulate a comprehensive, context-rich question from `$ARGUMENTS` combined with the discovered context. Don't just pass the argument through. The formulated question MUST include file paths, code patterns, constraints, and the specific guidance needed. The crucibles don't get the conversation history, so paint the full picture.
 
+Reviewers can't run commands. If the question depends on a diff or other command output, put the relevant parts in the question file.
+
 Leave out passwords, keys, tokens, and personal details, even when a search turns them up. The question goes to outside providers.
 
 ### External-model consent (one-time per repo)
@@ -86,6 +88,8 @@ Check in this order:
 5. **No entry, attended run:** ask once: "Crucible sends this question, with code context from the repo, to Anthropic, OpenAI and Google, through this tool and two CLIs. The CLIs can also open any file your account can read, inside or outside this repo, and send what they read. Allow, or use only this tool? Its own provider still gets the question." Save a yes as `["anthropic", "openai", "google"]` and a no as `false`, under this repo's key, and keep the other entries.
 6. **No entry, unattended run:** don't ask and don't save anything. Run Claude-only.
 
+In Codex, Antigravity, or Claude Code without `crucible:reviewer`, add to either consent question: "Here, a no is best effort: reviewers are told not to call other AI tools, but that isn't enforced."
+
 For Claude-only runs, use the Claude-only mode below, whichever CLIs are installed.
 
 ### Iteration 1: Initial Consultation (3 Models)
@@ -94,8 +98,17 @@ Write the enriched question to `question-1.md`. Then launch all 3 crucibles in *
 
 **Which Claude model answers:** in Claude Code, the session model, with no pin. The one exception is when the user's instructions already in your context (eg from `CLAUDE.md`) name a model for this kind of question: then pass that model to every Claude subagent, in every round and in Claude-only mode. Don't open other files to look for one, and never pick a model yourself, however important the question is. If the named model isn't available, use the session model and say so in the report. In Codex or Antigravity, run the `claude` command below as written, without adding `--model`: it uses the model in the user's Claude settings, or the CLI's default. If their instructions name a Claude model for this kind of question, say in the report that it wasn't applied.
 
+**Which subagent to start:** a reviewer only needs to read files, so start one that can't run commands, in every round and in Claude-only mode:
+- **Claude Code:** `crucible:reviewer`, which comes with this plugin. If it isn't one of your available agents, the skill was installed without the plugin: use `general-purpose`.
+- **Antigravity:** define one with `define_subagent`, giving only its name, description and system prompt. Leave out every option that enables more tools: the one for write tools also lets it run commands.
+- **Codex:** a normal subagent, since a skill can't limit its tools there.
+
+Use the prompts below as they are with any of them.
+
+If a provider isn't allowed for this run and the reviewers could run commands (Codex, or `general-purpose` in Claude Code), add under the report's first heading: "Reviewers could run commands, so nothing stopped them from starting another AI tool."
+
 **crucible 1 — Claude (Task subagent):**
-Launch a `general-purpose` Task subagent (model as above). The subagent prompt:
+Launch one reviewer subagent (type and model as above). The subagent prompt:
 ```
 Answer it yourself. Don't run `claude`, `codex`, `agy` or any other AI tool, even if your instructions name a model for this kind of question.
 Read {run-dir}/question-{N}.md and answer it. Don't edit any files. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words. Do not hedge. State your recommendation clearly.
@@ -137,7 +150,7 @@ Keep the "keep your response to 300-500 words" line in every model prompt, copie
 - **Fewer than two answered a round:** if every CLI you called failed in round 1, even if you called only one, switch to Claude-only mode below. Otherwise show the answers that arrived, name each model that failed and its error, and stop without a score or a synthesis. Suggest a rerun, or a Claude-only run if the CLIs stay unavailable.
 - **A model that answered an earlier round fails in a later one:** score the round on the models that answered, and put the missing model's last position under Unresolved in the synthesis, so its objection doesn't disappear.
 
-**Claude-only mode (every CLI you called fails in round 1, or there's no consent):** Instead of stopping, use 3 Claude Task subagents with different role prompts. This is weaker than genuine model diversity but far better than 1 perspective. Pick 3 roles based on question type:
+**Claude-only mode (every CLI you called fails in round 1, or there's no consent):** Instead of stopping, use 3 Claude reviewer subagents with different role prompts. This is weaker than genuine model diversity but far better than 1 perspective. Pick 3 roles based on question type:
 - **Architecture/design:** Pragmatist, Skeptic, Innovator
 - **Code review/bugs:** Correctness Advocate, Performance Expert, Maintainability Champion
 - **Strategy/planning:** Optimist, Devil's Advocate, Domain Expert
@@ -151,7 +164,7 @@ Answer it yourself. Don't run `claude`, `codex`, `agy` or any other AI tool, eve
 Don't edit any files. Be specific, cite concrete patterns or risks, and keep your response to 300-500 words.
 Do not hedge. State your recommendation clearly.
 ```
-Launch all 3 in parallel (single message, 3 Agent tool calls, model as set in Iteration 1). In the synthesis, attribute as "Claude (Pragmatist)", "Claude (Skeptic)", etc. and put the line that fits directly under the report's first heading:
+Launch all 3 in parallel (single message, 3 Agent tool calls, subagent type and model as set in Iteration 1). In the synthesis, attribute as "Claude (Pragmatist)", "Claude (Skeptic)", etc. and put the line that fits directly under the report's first heading:
 - Every CLI you called failed: "Claude-only: Codex and Gemini were unavailable. The perspectives differ by role, not by model."
 - Consent refused: "Claude-only: external models are turned off for this repo. The perspectives differ by role, not by model."
 - No consent recorded, unattended: "Claude-only: external-model consent isn't recorded for this repo. The perspectives differ by role, not by model."

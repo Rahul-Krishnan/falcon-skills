@@ -157,7 +157,7 @@ def event_hooks(entries):
 
 def build_tree(root, skill=GOOD_SKILL, plugin=GOOD_PLUGIN, evals=GOOD_EVAL,
                marketplace=GOOD_MARKETPLACE, skill_bytes=None, evals_dir="evals",
-               with_skill=True, hooks=None, hooks_text=None, hook_files=None):
+               with_skill=True, hooks=None, hooks_text=None, hook_files=None, links=None):
     plugin_dir = root / "plugins" / "demo"
     (plugin_dir / ".claude-plugin").mkdir(parents=True)
     (root / ".claude-plugin").mkdir(parents=True)
@@ -182,6 +182,10 @@ def build_tree(root, skill=GOOD_SKILL, plugin=GOOD_PLUGIN, evals=GOOD_EVAL,
         target = plugin_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content)
+    for relative, destination in (links or {}).items():
+        link = plugin_dir / relative
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(destination)
     return root
 
 
@@ -540,6 +544,77 @@ for method in ("artifact", "judgment", "trace"):
         f"outcome check supports {method} and optional checks",
         outcome_suite(case={"checks": [check]}), "pass",
     ))
+
+
+GOOD_AGENT = """---
+name: helper
+description: Reads files for the demo skill.
+tools: Read, Glob, Grep
+---
+
+Answer the question.
+"""
+
+
+SKILL_WITH_AGENT = GOOD_SKILL + "\nStart a `demo:helper` subagent.\n"
+
+
+def agent(text=GOOD_AGENT, filename="helper.md", skill=SKILL_WITH_AGENT, **kwargs):
+    return {"skill": skill, "hook_files": {f"agents/{filename}": text}, **kwargs}
+
+
+def agent_tools(value):
+    return agent(GOOD_AGENT.replace("tools: Read, Glob, Grep", f"tools:{value}"))
+
+
+CASES += [
+    ("an agent beside a skill passes", agent(), "pass"),
+    ("an agent without tools can use every tool",
+     agent(GOOD_AGENT.replace("tools: Read, Glob, Grep\n", "")),
+     "fail", "plain comma-separated line"),
+    ("an agent with an empty tools line", agent(GOOD_AGENT.replace(" Read, Glob, Grep", "")),
+     "fail", "plain comma-separated line"),
+    ("an agent name that isn't the file name", agent(filename="other.md"),
+     "fail", "does not match the file name"),
+    ("an agent without a name", agent(GOOD_AGENT.replace("name: helper\n", "")),
+     "fail", "frontmatter missing 'name'"),
+    ("an agent without a description",
+     agent(GOOD_AGENT.replace("description: Reads files for the demo skill.\n", "")),
+     "fail", "missing or empty 'description'"),
+    ("an agent without frontmatter", agent("Answer the question.\n"),
+     "fail", "missing YAML frontmatter"),
+    ("an agent with an empty quoted description",
+     agent(GOOD_AGENT.replace("Reads files for the demo skill.", '""')),
+     "fail", "missing or empty 'description'"),
+    ("an agent with only a comment for a description",
+     agent(GOOD_AGENT.replace("Reads files for the demo skill.", "# todo")),
+     "fail", "missing or empty 'description'"),
+    ("an agent with one tool passes", agent_tools(" Read"), "pass"),
+    ("an agent with an MCP tool and a Bash rule passes",
+     agent_tools(" mcp__my-server__find, Bash(git diff:*)"), "pass"),
+    ("a directory named like an agent", agent(filename="x.md/notes.txt", skill=GOOD_SKILL),
+     "fail", "not a regular file"),
+    ("a broken symlink named like an agent", agent(links={"agents/x.md": "missing.md"}),
+     "fail", "not a regular file"),
+    ("an agent its SKILL.md never names", agent(skill=GOOD_SKILL),
+     "fail", "never names 'demo:helper'"),
+    ("a SKILL.md that names a missing agent",
+     agent(skill=SKILL_WITH_AGENT + "\nOr `demo:gone`.\n"),
+     "fail", "names 'demo:gone', but agents/gone.md doesn't exist"),
+    ("a SKILL.md that names a missing agent, with no agents folder",
+     {"skill": SKILL_WITH_AGENT}, "fail", "names 'demo:helper'"),
+    ("a SKILL.md that names its own skill passes",
+     {"skill": GOOD_SKILL + "\nRun `demo:demo`.\n"}, "pass"),
+]
+
+for label, value in {
+    "an inline list": " [Read, Glob]",
+    "a block list": "\n  - Read\n  - Glob",
+    "an empty string": ' ""',
+    "only a comment": " # Read",
+    "a folded block": " >\n  Read, Glob",
+}.items():
+    CASES.append((f"agent tools written as {label}", agent_tools(value), "fail", "plain comma-separated line"))
 
 
 def main():
