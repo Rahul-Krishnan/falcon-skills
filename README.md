@@ -352,7 +352,7 @@ Asks three different models the same question (Claude, Codex, and Gemini), check
 - The `codex` CLI and the `agy` (Antigravity) CLI, both signed in. The `agy` call also needs `python3` on the PATH. If one is missing, crucible carries on with two models. If both are, it falls back to three Claude subagents with different roles and says so.
 - It also runs from Codex and Antigravity. The tool you're in answers for its own model and calls the other two, so there you need the `claude` CLI signed in instead of that tool's own, version 2.1.169 or later. Their sandboxes can block those calls, so expect to be asked to let them run outside the sandbox. If you run Antigravity on a Claude model, only two models answer: Claude and Codex.
 - Crucible sends code context from your repo to Anthropic, OpenAI and Google, through the tool you're in and the other two CLIs. The first run in a repo asks whether to allow that and records the answer in `~/.config/falcon-skills/crucible-consent.json`, outside the repo, so a repo you clone can't answer for you. A repo can opt out for everyone by committing `.claude/crucible.json` containing `{"external_models": false}`. An answer saved as `true` by an earlier version covers OpenAI and Google only, so Codex and Antigravity ask about Anthropic before calling `claude`. Unattended runs never ask: they skip any provider you haven't allowed, and with no recorded consent they use only the tool you're in.
-- **Using only the tool you're in is best effort.** Its reviewers are told not to run other AI tools, but nothing blocks them. In one of our Codex tests, before we added that instruction, a reviewer ran `claude` because the repo's `AGENTS.md` named a Claude model. If the question must not reach another provider, don't rely on this setting alone.
+- **Using only the tool you're in is enforced only in Claude Code, with the plugin installed.** There, the reviewers can only read files. In Antigravity, the skill starts reviewers that can't run commands, but that depends on the model following it. In Codex, a plugin can't limit reviewers at all: they're told not to run other AI tools, but nothing blocks them. In one of our Codex tests, before we added that instruction, a reviewer ran `claude` because the repo's `AGENTS.md` named a Claude model. If the question must not reach another provider, don't rely on this setting alone in Codex, in Antigravity, or in Claude Code if you copied the skill without installing the plugin.
 - **The CLIs can open files themselves**, anywhere your account can read, inside or outside the repo. What each one reads goes to its provider. If that isn't acceptable, choose to use only the tool you're in. Its own provider still gets the context.
 - Your `agy` rules that deny reading a file or folder still apply to Gemini, and so do ones that ask first, which count as a no here. That includes rules you saved for other `agy` projects, so one that denies `read_file(src)` elsewhere blocks `src` in this repo too. If a rule blocks crucible's own question file, Gemini is skipped with an error that names the rule. Don't rely on wildcard rules such as `read_file(*.pem)`: in our tests `agy` 1.6.6 ignored them.
 - Gemini can't open `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.staging`, `.npmrc`, `.pypirc`, `.netrc` or `.git-credentials` at the top of the repo, or anything in `.git`, `.vscode` or `.cache` there. **It can still open other files that hold secrets**, including `.env` files in subfolders. Add an `agy` rule with the full path for any it mustn't read.
@@ -586,6 +586,7 @@ plugins/<name>/
     evals/                           generated native cases for `claude plugin eval`
     references/                      optional
     scripts/                         optional
+  agents/<agent>.md                  optional subagents the skill starts
   hooks/hooks.json                   a hook plugin; command hooks and/or modules
 ```
 
@@ -625,6 +626,14 @@ When it isn't filled in, get the same ID with `printenv CLAUDE_CODE_SESSION_ID`,
 exact rule. If a skill can run more than once in a session, give each run its own name. Other
 accounts can read files that Write creates in `/tmp`, so put private ones in a folder with mode
 0700, as `state_dir.py` in unslop-code does.
+
+**`agents/<agent>.md`** is for a subagent that needs fewer tools than the default one, as in
+crucible. Its frontmatter needs a `name` matching the file name, a `description`, and `tools`:
+without `tools`, the subagent can use everything. The skill starts it as `<plugin>:<agent>`, and
+needs a fallback for when it's installed without the plugin. Write `tools` as a plain line
+(`tools: Read, Glob, Grep`), not a YAML list. Antigravity skips an agent written that way, but
+loads one with a list, whose Claude Code tool names it doesn't know. The validator checks the
+frontmatter, and that `SKILL.md` names every agent file and no missing one.
 
 **`eval_criteria.json`** lives in `<name>-evals/` (older skills keep it directly in
 `evals/`, which still validates). `evals/` is regenerated from it, so edit the source,
